@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/kalaa-render", "crates/kalaa-cli"]
+members = ["crates/kalaa-render", "crates/kalaa-character", "crates/kalaa-cli"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +14,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 glam = { version = "0.30", features = ["bytemuck", "serde"] }
 kalaa-render = { path = "crates/kalaa-render" }
+kalaa-character = { path = "crates/kalaa-character" }
 
 [profile.release]
 opt-level = 3
