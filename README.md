@@ -23,15 +23,22 @@ cargo build --release
 
 ## Make a character
 
+Design the character in [VRoid Studio](https://vroid.com/en/studio) (free; sliders and hand-painted textures for
+face, hair, body and outfit), export it as VRM, and Kalaa renders it with its textures, VRoid's toon shading
+settings, expressions and pose:
+
 ```sh
-./target/release/kalaa character preview characters/aoi.json -o aoi.png   # turnaround sheet + rigged aoi.glb
+sh scripts/fetch-sample-vrm.sh                       # or use your own VRoid export
+./target/release/kalaa character preview samples/vroid-sample.vrm -o sheet.png --expression happy
 ```
 
-A JSON spec (proportions, face, eyes, hair, outfit, colours, weapon) applied to a rigged base body (MakeHuman's CC0
-body, imported) gives a rigged glTF with VRM joint names and expression morphs, ready to animate. See
-[docs/CHARACTERS.md](docs/CHARACTERS.md).
+In a shot, a VRM is an object like any other glTF: `{ "mesh": { "gltf": "my-character.vrm" }, "pose": {...},
+"expression": {"happy": 1} }`. See [docs/VROID.md](docs/VROID.md).
 
-![Aoi, built from characters/aoi.json](docs/img/character-aoi.png)
+![A VRoid Studio sample character rendered by Kalaa](docs/img/vroid-sample.png)
+
+The older JSON character builder (a spec applied to MakeHuman's CC0 body) is still there for quick stand-ins;
+see [docs/CHARACTERS.md](docs/CHARACTERS.md).
 
 It needs a GPU with Vulkan, Metal or DirectX 12. On a machine without one, a software driver works (on
 Ubuntu: `apt install mesa-vulkan-drivers`).

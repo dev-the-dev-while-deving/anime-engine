@@ -100,6 +100,9 @@ pub struct Material {
     /// hand-drawn anime instead of every bump in the mesh casting its own.
     pub sphere_normals: f32,
     pub sphere_center: Vec3,
+    /// With a texture: drop pixels whose texture alpha is below this (0 keeps every pixel). For cut-out
+    /// layers such as eyelashes, eye highlights and hair tips.
+    pub alpha_cutoff: f32,
 }
 
 impl Default for Material {
@@ -122,6 +125,7 @@ impl Default for Material {
             line_color: "#2a1d24".into(),
             sphere_normals: 0.0,
             sphere_center: Vec3::ZERO,
+            alpha_cutoff: 0.0,
         }
     }
 }
@@ -147,6 +151,7 @@ pub struct GpuMaterial {
     pub line_color: [f32; 3],
     pub sphere_normals: f32,
     pub sphere_center: Vec3,
+    pub alpha_cutoff: f32,
 }
 
 impl Material {
@@ -193,6 +198,7 @@ impl Material {
             } else {
                 Vec3::ZERO
             },
+            alpha_cutoff: f(self.alpha_cutoff, 0.0, 1.0),
         }
     }
 }

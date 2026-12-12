@@ -15,7 +15,7 @@ kalaa character: build rigged anime characters from a JSON spec
 USAGE:
     kalaa character build <spec.json> [-o out.glb]
         build the character as a rigged glTF (VRM joint names, expression morphs)
-    kalaa character preview <spec.json> [-o sheet.png] [--expression happy] [--pose relaxed|t]
+    kalaa character preview <spec.json|model.vrm> [-o sheet.png] [--expression happy] [--pose relaxed|t]
         build it and render a turnaround sheet (front, three-quarter, side, back, face)
     kalaa character import-makehuman <makehuman/data> [-o base.glb] [--gender 0..1] [--no-anime-face]
         turn MakeHuman's CC0 base body into a Kalaa base
@@ -124,6 +124,22 @@ pub fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "preview" => {
+            let input = o.input.clone().ok_or(USAGE)?;
+            let ext = input.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+            if ext == "vrm" || ext == "glb" || ext == "gltf" {
+                // A finished model (for example a VRoid Studio export): preview it as it is.
+                let out = o.out.clone().unwrap_or_else(|| input.with_extension("png"));
+                let parts = kalaa_render::gltf_load::load_character(&input, &Default::default(), &Default::default())
+                    .map_err(|e| format!("{}: {e}", input.display()))?;
+                let height = parts
+                    .iter()
+                    .flat_map(|p| p.mesh.vertices.iter().map(|v| v.pos[1]))
+                    .fold(0.0f32, f32::max)
+                    .max(0.5);
+                let head_y = kalaa_render::gltf_load::rest_joint(&input, "head").map(|p| p.y).unwrap_or(height * 0.88);
+                let name = input.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                return sheet(&input, &out, &o, height, head_y, &name);
+            }
             let (spec, m) = build_spec(&o)?;
             let out = o.out.clone().unwrap_or_else(|| stem(&o, "png"));
             let glb = out.with_extension("glb");
@@ -135,7 +151,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 .fold(0.0f32, f32::max)
                 .max(0.5);
             let head_y = m.joint_pos("head").map(|p| p.y).unwrap_or(height * 0.88);
-            sheet(&glb, &out, &o, height, head_y, &spec)
+            sheet(&glb, &out, &o, height, head_y, &spec.name)
         }
         _ => Err(USAGE.into()),
     }
@@ -153,7 +169,7 @@ fn pose(o: &Opts) -> serde_json::Value {
 }
 
 /// Render five panels side by side and save them as one PNG.
-fn sheet(glb: &Path, out: &Path, o: &Opts, height: f32, head_y: f32, spec: &CharacterSpec) -> Result<(), String> {
+fn sheet(glb: &Path, out: &Path, o: &Opts, height: f32, head_y: f32, name: &str) -> Result<(), String> {
     let mut gpu = Headless::new().ok_or("no GPU adapter found (install a software Vulkan driver such as mesa's lavapipe)")?;
     let (pw, ph) = (640u32, 1080u32);
     let fov: f32 = 22.0;
@@ -180,7 +196,7 @@ fn sheet(glb: &Path, out: &Path, o: &Opts, height: f32, head_y: f32, spec: &Char
             "materials": { "ground": { "color": "#dfe3ea", "shade": "#b9bfd0", "line_width": 0 } },
             "objects": [
                 { "name": "ground", "mesh": "plane", "scale": [60, 1, 60], "material": "ground" },
-                { "name": spec.name, "mesh": { "gltf": glb_name }, "rotation_deg": [0, turn, 0], "pose": pose(o), "expression": expression }
+                { "name": name, "mesh": { "gltf": glb_name }, "rotation_deg": [0, turn, 0], "pose": pose(o), "expression": expression }
             ]
         });
         let file = SceneFile::from_json(&scene.to_string()).map_err(|e| e.to_string())?;
