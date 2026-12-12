@@ -1,0 +1,27 @@
+{
+  "name": "Sunset",
+  "pixel_size": 2,
+  "palette": [
+    "#0f1120", "#1c1b33", "#2d254a", "#423061", "#5f3e78", "#82508a",
+    "#a8486b", "#cf5359", "#eb6c46", "#f78d42", "#ffb44c", "#ffd470", "#ffeba0", "#fff8d6",
+    "#362b30", "#544140", "#785b50", "#a37d68", "#cfa88c",
+    "#1b2b2c", "#2b453c", "#426347", "#69854c", "#9ca658",
+    "#213152", "#354d75", "#527099", "#7d99bd", "#b8cce0",
+    "#7a1929", "#c92631", "#ff473d"
+  ],
+  "dither": 0.25,
+  "dither_size": 4,
+  "outline": 1,
+  "outline_strength": 0.7,
+  "light_steps": 5,
+  "ambient": 0.38,
+  "sun_elevation_deg": 9,
+  "sun_azimuth_deg": 160,
+  "sun_color": "#ffae63",
+  "sky_top": "#3e275c",
+  "sky_horizon": "#f79248",
+  "fog_density": 0.0032,
+  "saturation": 1.15,
+  "contrast": 1.07,
+  "fov_deg": 55
+}
