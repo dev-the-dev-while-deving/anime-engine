@@ -1,0 +1,17 @@
+[package]
+name = "kalaa-cli"
+description = "Command line for Kalaa: render a JSON scene to a PNG."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "kalaa"
+path = "src/main.rs"
+
+[dependencies]
+kalaa-render.workspace = true
+serde_json.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
