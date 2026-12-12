@@ -169,7 +169,7 @@ fn sheet(glb: &Path, out: &Path, o: &Opts, height: f32, head_y: f32, spec: &Char
         (-35.0, [0.0, height * 0.52, dist], [0.0, height * 0.5, 0.0], fov),
         (-90.0, [0.0, height * 0.52, dist], [0.0, height * 0.5, 0.0], fov),
         (180.0, [0.0, height * 0.52, dist], [0.0, height * 0.5, 0.0], fov),
-        (-15.0, [0.0, head_y + 0.1, 0.95], [0.0, head_y + 0.08, 0.0], 16.0),
+        (-15.0, [0.0, head_y + 0.12, 1.5], [0.0, head_y + 0.1, 0.0], 16.0),
     ];
     let mut sheet = vec![0u8; (pw * panels.len() as u32 * ph * 4) as usize];
     let t = Instant::now();

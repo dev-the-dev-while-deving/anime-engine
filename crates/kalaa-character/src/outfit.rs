@@ -67,8 +67,15 @@ fn lathe(mesh: &mut Mesh, model: &Model, a: &Anatomy, material: &str, top: f32, 
     let ul = model.joint("leftUpperLeg").unwrap_or(0) as u16;
     let ur = model.joint("rightUpperLeg").unwrap_or(0) as u16;
     let hip_x = a.j("leftUpperLeg").x.abs() + 0.12;
-    let (gx, gz, cz) = girth(&a.body, top, hip_x);
-    let (bx, bz, _) = girth(&a.body, (top + bottom) * 0.5, hip_x + 0.05);
+    // Widest point of the hips and seat over the skirt's upper half, so it clears the body all round.
+    let (_, _, cz) = girth(&a.body, top, hip_x);
+    let (mut gx, mut gz) = (0.0f32, 0.0f32);
+    for s in 0..6 {
+        let (x, z, c) = girth(&a.body, top + (bottom - top) * 0.5 * s as f32 / 5.0, hip_x + 0.05);
+        gx = gx.max(x);
+        gz = gz.max(z + (c - cz).abs());
+    }
+    let (bx, bz) = (gx, gz);
     let rows = 10;
     let cols = 48;
     let open = open_front_deg.to_radians();
@@ -119,7 +126,7 @@ pub fn build(spec: &CharacterSpec, a: &Anatomy, model: &Model, materials: &mut B
         let loose = looseness.max(0.1);
         let lift = 0.004 * k * (1.0 + layer as f32 * 0.35) * loose;
         let sleeve = |len: f32| ua + (hand - 0.015 - ua) * len;
-        let arm_or_torso = |p: Vec3, sleeve_x: f32, hem: f32| p.y > hem && p.y < neck.y - 0.015 && p.x.abs() < sleeve_x && p.y > a.chin_y() - 0.2;
+        let arm_or_torso = |p: Vec3, sleeve_x: f32, hem: f32| p.y > hem && p.y < neck.y - 0.015 && p.x.abs() < sleeve_x;
         let normal_push = move |_p: Vec3, n: Vec3| n * lift;
         match kind.as_str() {
             "shirt" | "jacket" => {
@@ -161,7 +168,7 @@ pub fn build(spec: &CharacterSpec, a: &Anatomy, model: &Model, materials: &mut B
                     body,
                     &mat,
                     &Shell {
-                        include: Box::new(move |p| p.y < top && p.y > bottom && p.x.abs() < ua),
+                        include: Box::new(move |p| p.y < top && p.y > bottom),
                         offset: Box::new(move |p, n| {
                             let t = ((top - p.y) / span).clamp(0.0, 1.0);
                             let flat = Vec3::new(n.x, 0.0, n.z).normalize_or(n);
@@ -183,16 +190,16 @@ pub fn build(spec: &CharacterSpec, a: &Anatomy, model: &Model, materials: &mut B
             "sash" | "belt" => {
                 let (lo, hi) = if kind == "sash" { (hips.y + 0.07 * k, hips.y + 0.15 * k) } else { (hips.y + 0.05 * k, hips.y + 0.085 * k) };
                 let off = 0.006 * k * (spec.outfit.len() as f32 * 0.35 + 1.0) * loose + if kind == "sash" { 0.012 * k } else { 0.006 * k };
-                shell(&mut mesh, body, &mat, &Shell { include: Box::new(move |p| p.y > lo && p.y < hi && p.x.abs() < ua), offset: Box::new(move |_, n| n * off) });
+                shell(&mut mesh, body, &mat, &Shell { include: Box::new(move |p| p.y > lo && p.y < hi), offset: Box::new(move |_, n| n * off) });
             }
             "boots" => {
                 let len = length.unwrap_or(0.65);
                 let top = ankle + (knee - ankle) * len;
-                shell(&mut mesh, body, &mat, &Shell { include: Box::new(move |p| p.y < top && p.x.abs() < ua), offset: Box::new(move |_, n| n * lift * 1.8) });
+                shell(&mut mesh, body, &mat, &Shell { include: Box::new(move |p| p.y < top), offset: Box::new(move |_, n| n * lift * 1.8) });
             }
             "shoes" => {
                 let top = ankle + 0.025 * k;
-                shell(&mut mesh, body, &mat, &Shell { include: Box::new(move |p| p.y < top && p.x.abs() < ua), offset: Box::new(normal_push) });
+                shell(&mut mesh, body, &mat, &Shell { include: Box::new(move |p| p.y < top), offset: Box::new(normal_push) });
             }
             "gloves" => {
                 let len = length.unwrap_or(0.3);
@@ -203,7 +210,7 @@ pub fn build(spec: &CharacterSpec, a: &Anatomy, model: &Model, materials: &mut B
             "scarf" => {
                 let lo = neck.y - 0.03 * k;
                 let hi = a.chin_y() + 0.005;
-                shell(&mut mesh, body, &mat, &Shell { include: Box::new(move |p| p.y > lo && p.y < hi && p.x.abs() < ua), offset: Box::new(move |_, n| n * 0.02 * k * loose) });
+                shell(&mut mesh, body, &mat, &Shell { include: Box::new(move |p| p.y > lo && p.y < hi), offset: Box::new(move |_, n| n * 0.02 * k * loose) });
             }
             other => {
                 warnings.push(format!("unknown outfit piece {other:?} (pieces: {})", PIECES.join(", ")));

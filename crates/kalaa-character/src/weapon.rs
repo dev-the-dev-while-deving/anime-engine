@@ -104,7 +104,7 @@ pub fn build(w: &Weapon, a: &Anatomy, model: &Model, materials: &mut BTreeMap<St
             // Through the sash at the left hip: handle forward and up, tip back and down, edge up.
             let hips = a.j("hips");
             let at = hips + Vec3::new(0.15 * k, 0.11 * k, 0.07 * k);
-            let rot = Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.05, -0.38, -1.0).normalize()) * Quat::from_rotation_z(std::f32::consts::PI);
+            let rot = Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.08, -0.62, -1.0).normalize()) * Quat::from_rotation_z(std::f32::consts::PI);
             ("hips".to_string(), Mat4::from_rotation_translation(rot, at), true)
         }
     };

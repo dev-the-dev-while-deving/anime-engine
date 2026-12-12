@@ -1,0 +1,17 @@
+{
+  "name": "Aoi",
+  "base": "../assets/bases/makehuman-female.glb",
+  "height": 1.6,
+  "body": { "head_size": 1.14, "legs": 1.08, "arm_thickness": 0.9, "leg_thickness": 0.92, "waist": -0.4, "hips": 0.2, "bust": 0.2 },
+  "face": { "jaw": -0.5, "chin": 0.1, "width": -0.15, "cheeks": 0.2,
+            "eyes": { "size": 1.2, "aspect": 1.1, "shape": "round", "iris": "#3b8fe0" } },
+  "hair": { "style": "ponytail", "color": "#2c2f55" },
+  "outfit": [
+    { "piece": "shirt", "color": "#f4f4f8", "length": 0.35 },
+    { "piece": "skirt", "color": "#3a4a7a" },
+    { "piece": "boots", "color": "#3b2a26" },
+    { "piece": "gloves", "color": "#3b2a26", "length": 0.2 }
+  ],
+  "weapon": { "kind": "katana", "at": "hand_right", "length": 0.62 },
+  "materials": { "hair": { "specular": 0.8 } }
+}

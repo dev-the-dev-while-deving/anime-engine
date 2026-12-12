@@ -79,7 +79,7 @@ pub fn style_locks(style: &str, fringe_amount: f32) -> Vec<Lock> {
             if !long {
                 for i in 0..7 {
                     let a = (i as f32 - 3.0) * 7.0;
-                    v.push(lock(180.0 + a, 22.0 + (i % 3) as f32 * 5.0, 0.42, 0.05, 0.93, a / 30.0, 0.2));
+                    v.push(lock(180.0 + a, 22.0 + (i % 3) as f32 * 5.0, 0.42, 0.05, 0.93, a / 120.0, 0.2));
                 }
             }
         }

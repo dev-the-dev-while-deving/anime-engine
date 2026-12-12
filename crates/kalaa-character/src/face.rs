@@ -192,8 +192,7 @@ fn eye_layers(out: &mut Vec<Layer>, c: &EyeCurves, s: f32, ex: f32, eyes: &crate
                 } else {
                     std::f32::consts::TAU * k as f32 / m as f32
                 };
-                let y = if top_only { cy + ry * a.sin() } else { cy + ry * a.sin() };
-                let y = if top_only && k == 0 || top_only && k == m - 1 { cy } else { y };
+                let y = if top_only && (k == 0 || k == m - 1) { cy } else { cy + ry * a.sin() };
                 clamp_in(cx + rx * a.cos(), y)
             })
             .collect();
@@ -205,7 +204,7 @@ fn eye_layers(out: &mut Vec<Layer>, c: &EyeCurves, s: f32, ex: f32, eyes: &crate
     out.push(Layer { material: "iris_dark", lift: 0.0015, kind: Kind::Fan(p, cc) });
     let (p, cc) = ellipse(icx, icy - rv * 0.05, ru * 0.42, rv * 0.5, false);
     out.push(Layer { material: "pupil", lift: 0.0019, kind: Kind::Fan(p, cc) });
-    let (p, cc) = ellipse(icx + ru * 0.35 * s.signum() * 0.0 + ru * 0.3, icy + rv * 0.45, ru * 0.28, rv * 0.2, false);
+    let (p, cc) = ellipse(icx + ru * 0.3, icy + rv * 0.45, ru * 0.28, rv * 0.2, false);
     out.push(Layer { material: "eye_highlight", lift: 0.0023, kind: Kind::Fan(p, cc) });
     // Upper lash line, thicker towards the outer corner, with a small wing past it.
     let lash_n = N + 3;

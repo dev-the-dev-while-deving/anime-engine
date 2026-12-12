@@ -21,6 +21,18 @@ cargo build --release
 ./target/release/kalaa presets                                                       # built-in looks
 ```
 
+## Make a character
+
+```sh
+./target/release/kalaa character preview characters/aoi.json -o aoi.png   # turnaround sheet + rigged aoi.glb
+```
+
+A JSON spec (proportions, face, eyes, hair, outfit, colours, weapon) applied to a rigged base body (MakeHuman's CC0
+body, imported) gives a rigged glTF with VRM joint names and expression morphs, ready to animate. See
+[docs/CHARACTERS.md](docs/CHARACTERS.md).
+
+![Aoi, built from characters/aoi.json](docs/img/character-aoi.png)
+
 It needs a GPU with Vulkan, Metal or DirectX 12. On a machine without one, a software driver works (on
 Ubuntu: `apt install mesa-vulkan-drivers`).
 
