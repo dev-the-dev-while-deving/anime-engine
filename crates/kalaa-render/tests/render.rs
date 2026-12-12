@@ -1,356 +1,267 @@
-//! Renderer tests. The GPU tests need an adapter; without one (no GPU and no software Vulkan) they skip.
+//! Renderer tests. The GPU tests need an adapter; without one (no GPU and no software Vulkan such as mesa's
+//! lavapipe) they print a note and pass.
 
-use apex_render::headless::Headless;
-use apex_render::*;
-use glam::{Mat4, Quat, Vec3};
+use std::path::Path;
 
-fn root(path: &str) -> String {
-    std::fs::read_to_string(format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"))).unwrap()
-}
+use glam::Vec3;
+use kalaa_render::headless::Headless;
+use kalaa_render::scene_file::SceneFile;
+use kalaa_render::style::{parse_hex, srgb_to_linear};
+use kalaa_render::*;
 
-fn mx5_dims() -> CarDims {
-    CarDims::from_spec(&apex_spec::parse_vehicle(&root("vehicles/mx5-nd2.json")).unwrap()).unwrap()
-}
+const W: u32 = 160;
+const H: u32 = 120;
 
-#[test]
-fn presets_load_and_are_in_range() {
-    for (name, _) in PRESETS {
-        let s = StyleDials::preset(name).unwrap_or_else(|| panic!("preset {name} does not parse"));
-        assert_eq!(s, s.sanitized(), "preset {name} has dials out of range");
-        assert_eq!(
-            s.palette_rgb().len(),
-            s.palette.len(),
-            "preset {name} has a bad colour"
-        );
-        assert!(s.palette.len() <= MAX_PALETTE);
-        // Round-trips through JSON, as saved presets will.
-        assert_eq!(StyleDials::from_json(&s.to_json()).unwrap(), s);
+fn gpu() -> Option<Headless> {
+    let g = Headless::new();
+    if g.is_none() {
+        eprintln!("no GPU adapter: skipping");
     }
-    assert!(StyleDials::preset("no-such-preset").is_none());
+    g
 }
+
+fn render(gpu: &mut Headless, json: &str) -> Vec<u8> {
+    let file = SceneFile::from_json(json).expect("scene parses");
+    let (scene, style) = gpu.load_scene(&file, Path::new(".")).expect("scene builds");
+    gpu.render(W, H, &scene, &style).0
+}
+
+fn px(img: &[u8], x: u32, y: u32) -> [i32; 3] {
+    let i = ((y * W + x) * 4) as usize;
+    [img[i] as i32, img[i + 1] as i32, img[i + 2] as i32]
+}
+
+fn hex8(h: &str) -> [i32; 3] {
+    parse_hex(h).unwrap().map(|c| (c * 255.0).round() as i32)
+}
+
+fn close(a: [i32; 3], b: [i32; 3], tol: i32) -> bool {
+    a.iter().zip(b).all(|(x, y)| (x - y).abs() <= tol)
+}
+
+/// A neutral look so colours come out as picked: no grade, bloom, rim or screen lines.
+const PLAIN: &str = r##""preset": "tv-anime", "saturation": 1, "contrast": 1, "bloom": 0, "rim": 0, "edge_width": 0, "key_color": "#ffffff", "key_intensity": 1"##;
 
 #[test]
-fn missing_dials_take_defaults_and_bad_ones_are_clamped() {
-    let s =
-        StyleDials::from_json(r#"{ "pixel_size": 99, "dither": -1, "dither_size": 6 }"#).unwrap();
-    assert_eq!(s.fov_deg, StyleDials::default().fov_deg);
-    let c = s.sanitized();
-    assert_eq!((c.pixel_size, c.dither, c.dither_size), (16, 0.0, 4));
-}
-
-#[test]
-fn mx5_dimensions_come_from_the_spec() {
-    let d = mx5_dims();
-    assert!((d.length - 3.915).abs() < 1e-3 && (d.wheelbase - 2.31).abs() < 1e-3);
-    // 195/50 R16: 203.2 mm rim radius + 97.5 mm sidewall.
-    assert!((d.tyre_radius - 0.3007).abs() < 1e-3, "{}", d.tyre_radius);
-    // 52% on the front axle puts the centre of gravity 48% of the wheelbase behind it.
-    assert!((d.cg_to_front - 2.31 * 0.48).abs() < 1e-3);
-}
-
-#[test]
-fn track_scenery_is_deterministic() {
-    let track = apex_spec::parse_track(&root("tracks/test-loop.json")).unwrap();
-    let mesh = track_mesh(&track);
-    assert!(mesh.indices.len() > 1000 && mesh.indices.len().is_multiple_of(3));
-    assert!(mesh
-        .indices
-        .iter()
-        .all(|&i| (i as usize) < mesh.vertices.len()));
-    let a = scenery_items(&track, MeshId(0), MeshId(1));
-    assert_eq!(a, scenery_items(&track, MeshId(0), MeshId(1)));
-    assert!(a.len() >= track.scenery.trees as usize);
-}
-
-fn car_scene(r: &mut Renderer, device: &wgpu::Device) -> Scene {
-    let d = mx5_dims();
-    let meshes = CarMeshes::new(r, device, &d);
-    let wheel = |x: f32, y: f32| WheelPose {
-        centre: Vec3::new(x, y, d.tyre_radius - d.cg_height),
-        spin: 0.0,
-        steer: 0.0,
-    };
-    let front = d.cg_to_front;
-    let rear = front - d.wheelbase;
-    let pose = CarPose {
-        position: Vec3::new(0.0, 0.0, d.cg_height),
-        rotation: Quat::IDENTITY,
-        wheels: [
-            wheel(front, 0.75),
-            wheel(front, -0.75),
-            wheel(rear, 0.75),
-            wheel(rear, -0.75),
-        ],
-        ground_z: 0.0,
-    };
-    let mut items = vec![DrawItem {
-        mesh: r.box_mesh(),
-        model: Mat4::from_scale_rotation_translation(
-            Vec3::new(60.0, 60.0, 0.1),
-            Quat::IDENTITY,
-            Vec3::new(0.0, 0.0, -0.05),
+fn empty_scene_shows_the_background() {
+    let Some(mut g) = gpu() else { return };
+    let img = render(
+        &mut g,
+        &format!(
+            r##"{{ "style": {{ {PLAIN}, "sky_top": "#204080", "sky_horizon": "#204080" }} }}"##
         ),
-        color: [0.3, 0.55, 0.25, 1.0],
-    }];
-    items.extend(car_items(&d, &pose, &CarLook::default(), &meshes));
-    Scene {
-        camera: Camera {
-            eye: Vec3::new(-6.0, -4.0, 2.5),
-            target: Vec3::new(0.0, 0.0, 0.5),
-            ..Default::default()
-        },
-        items,
-        ..Default::default()
-    }
+    );
+    assert_eq!(img.len(), (W * H * 4) as usize);
+    assert!(
+        close(px(&img, 5, 5), hex8("#204080"), 3),
+        "{:?}",
+        px(&img, 5, 5)
+    );
 }
 
 #[test]
-fn renders_chunky_pixels_in_the_palette() {
-    let Some(mut gpu) = Headless::new() else {
-        eprintln!("no GPU adapter: skipping");
-        return;
-    };
-    let scene = car_scene(&mut gpu.renderer, &gpu.device);
-    let style = StyleDials::preset("arcade").unwrap();
-    let ps = style.pixel_size;
-    assert_eq!(ps, 2);
-    let (w, h) = (320, 180);
-    let (px, info) = gpu.render(w, h, &scene, &style);
-    assert_eq!(px.len(), (w * h * 4) as usize);
-    assert_eq!(info.low_res, (w / ps, h / ps));
-    // Instanced: one draw per mesh in scene + shadow casters + 5 full-screen passes
-    // (bloom extract/H/V, pixel pass, upscale).
-    assert!(
-        info.draw_calls >= 12 && info.draw_calls <= 24,
-        "draw_calls = {}",
-        info.draw_calls
+fn a_sphere_has_a_lit_side_a_shade_side_and_an_outline() {
+    let Some(mut g) = gpu() else { return };
+    // Light straight from +x, camera on +z: the right half is lit, the left half in shade.
+    let img = render(
+        &mut g,
+        &format!(
+            r##"{{
+            "style": {{ {PLAIN}, "key_azimuth_deg": 0, "key_elevation_deg": 0, "cast_shadows": false,
+                       "sky_top": "#ffffff", "sky_horizon": "#ffffff" }},
+            "camera": {{ "eye": [0, 0, 6], "target": [0, 0, 0], "fov_deg": 30 }},
+            "objects": [ {{ "mesh": "sphere", "material": {{ "color": "#e04040", "shade": "#402080",
+                            "line_width": 3, "line_color": "#000000" }} }} ]
+        }}"##
+        ),
     );
-
-    // Every ps x ps block is one colour.
-    let at = |x: u32, y: u32| {
-        let i = ((y * w + x) * 4) as usize;
-        [px[i], px[i + 1], px[i + 2]]
-    };
-    for by in 0..h / ps {
-        for bx in 0..w / ps {
-            let c = at(bx * ps, by * ps);
-            for dy in 0..ps {
-                for dx in 0..ps {
-                    assert_eq!(at(bx * ps + dx, by * ps + dy), c, "block {bx},{by}");
-                }
-            }
+    let (cx, cy) = (W / 2, H / 2);
+    assert!(
+        close(px(&img, cx + 15, cy), hex8("#e04040"), 4),
+        "lit {:?}",
+        px(&img, cx + 15, cy)
+    );
+    assert!(
+        close(px(&img, cx - 15, cy), hex8("#402080"), 4),
+        "shade {:?}",
+        px(&img, cx - 15, cy)
+    );
+    // The sphere spans asin(1/6) = 9.6 degrees of a 15 degree half-view: tan(9.6) / tan(15) x 60 px = 38 px.
+    // Right at that edge the 3 px hull line is black.
+    let edge = (0..W / 2)
+        .rev()
+        .find(|&x| px(&img, x, cy).iter().sum::<i32>() < 60)
+        .expect("a dark outline on the left");
+    let r = cx - edge;
+    assert!((35..=42).contains(&r), "outline at {r} px from centre");
+    // Cel shading: between the band and the outline there are only a couple of colours, not a gradient.
+    let mut colours: Vec<[i32; 3]> = Vec::new();
+    for x in (cx + 3)..(cx + r - 5) {
+        let c = px(&img, x, cy);
+        if !colours.iter().any(|&k| close(k, c, 6)) {
+            colours.push(c);
         }
     }
-    // Every pixel is a palette colour.
-    let palette: Vec<[u8; 3]> = style
-        .palette_rgb()
-        .iter()
-        .map(|c| {
-            [
-                (c[0] * 255.0).round() as u8,
-                (c[1] * 255.0).round() as u8,
-                (c[2] * 255.0).round() as u8,
+    assert!(
+        colours.len() <= 2,
+        "lit side has {} colours: {colours:?}",
+        colours.len()
+    );
+}
+
+#[test]
+fn objects_cast_shadows_in_the_shade_colour() {
+    let Some(mut g) = gpu() else { return };
+    let scene = |shadows: bool| {
+        format!(
+            r##"{{
+            "style": {{ {PLAIN}, "key_azimuth_deg": 0, "key_elevation_deg": 60, "cast_shadows": {shadows} }},
+            "camera": {{ "eye": [0, 6, 0.01], "target": [0, 0, 0], "fov_deg": 40 }},
+            "objects": [
+                {{ "mesh": "plane", "scale": 20, "material": {{ "color": "#c0c0c0", "shade": "#404060", "line_width": 0 }} }},
+                {{ "mesh": "cube", "position": [0, 1.5, 0], "scale": [0.4, 0.1, 0.4],
+                   "material": {{ "color": "#ff0000", "line_width": 0 }} }}
             ]
-        })
-        .collect();
-    let mut used = std::collections::HashSet::new();
-    for y in 0..h {
-        for x in 0..w {
-            let c = at(x, y);
-            let hit = palette
-                .iter()
-                .position(|p| (0..3).all(|k| (p[k] as i32 - c[k] as i32).abs() <= 2));
-            assert!(hit.is_some(), "pixel {x},{y} = {c:?} is not in the palette");
-            used.insert(hit);
-        }
-    }
-    // Sky, grass, paint, tyres, outlines: a real image, not a blank frame.
-    assert!(used.len() >= 8, "only {} colours used", used.len());
-}
-
-#[test]
-fn without_a_palette_the_car_is_red() {
-    let Some(mut gpu) = Headless::new() else {
-        eprintln!("no GPU adapter: skipping");
-        return;
-    };
-    let scene = car_scene(&mut gpu.renderer, &gpu.device);
-    let style = StyleDials::preset("clean").unwrap();
-    let (w, h) = (320, 180);
-    let (px, _) = gpu.render(w, h, &scene, &style);
-    let red = px
-        .chunks(4)
-        .filter(|p| p[0] > 120 && p[1] < 80 && p[2] < 80)
-        .count();
-    let share = red as f32 / (w * h) as f32;
-    assert!(share > 0.01, "red share {share}");
-}
-
-#[test]
-fn staggered_wheel_dimensions_come_from_both_axles() {
-    let f1 = CarDims::from_spec(&apex_spec::parse_vehicle(&root("vehicles/f1-2025.json")).unwrap())
-        .unwrap();
-    // F1 2025: 305/43 R18 front, 405/32 R18 rear.
-    assert!((f1.front_tyre_width - 0.305).abs() < 1e-3);
-    assert!((f1.rear_tyre_width - 0.405).abs() < 1e-3);
-    assert!(f1.rear_tyre_width > f1.front_tyre_width);
-    assert_eq!(
-        f1.wheel_dims(0),
-        (f1.front_tyre_radius, f1.front_tyre_width)
-    );
-    assert_eq!(
-        f1.wheel_dims(1),
-        (f1.front_tyre_radius, f1.front_tyre_width)
-    );
-    assert_eq!(f1.wheel_dims(2), (f1.rear_tyre_radius, f1.rear_tyre_width));
-    assert_eq!(f1.wheel_dims(3), (f1.rear_tyre_radius, f1.rear_tyre_width));
-}
-
-#[test]
-fn remove_mesh_reuses_slots_and_protects_builtins() {
-    let Some(mut gpu) = Headless::new() else {
-        eprintln!("no GPU adapter: skipping");
-        return;
-    };
-    let box_id = gpu.renderer.box_mesh();
-    let wheel_id = gpu.renderer.wheel_mesh();
-    let cone_id = gpu.renderer.cone_mesh();
-    // Built-ins must never be freed or recycled.
-    gpu.renderer.remove_mesh(box_id);
-    gpu.renderer.remove_mesh(wheel_id);
-    gpu.renderer.remove_mesh(cone_id);
-
-    let custom_a = gpu.renderer.add_mesh(&gpu.device, &MeshData::unit_box());
-    let custom_b = gpu.renderer.add_mesh(&gpu.device, &MeshData::unit_box());
-    assert_ne!(custom_a, box_id);
-    assert_ne!(custom_b, custom_a);
-
-    // Freeing custom_a lets the next add_mesh reuse its slot cleanly.
-    gpu.renderer.remove_mesh(custom_a);
-    let reused = gpu.renderer.add_mesh(&gpu.device, &MeshData::unit_box());
-    assert_eq!(reused, custom_a);
-
-    // Rendering a scene that still references a removed mesh must not panic.
-    gpu.renderer.remove_mesh(custom_b);
-    let scene = Scene {
-        items: vec![
-            DrawItem {
-                mesh: custom_b,
-                model: Mat4::IDENTITY,
-                color: [1.0, 0.2, 0.2, 1.0],
-            },
-            DrawItem {
-                mesh: box_id,
-                model: Mat4::from_scale(Vec3::splat(2.0)),
-                color: [0.3, 0.6, 0.3, 1.0],
-            },
-        ],
-        ..Default::default()
-    };
-    let style = StyleDials::preset("clean").unwrap();
-    let (px, _) = gpu.render(160, 90, &scene, &style);
-    assert_eq!(px.len(), 160 * 90 * 4);
-}
-
-#[test]
-fn directional_shadow_pass_casts_and_toggles_cleanly() {
-    let Some(mut gpu) = Headless::new() else {
-        eprintln!("no GPU adapter: skipping");
-        return;
-    };
-    let mut scene = car_scene(&mut gpu.renderer, &gpu.device);
-    // View perpendicular to sun azimuth (215 deg) so the car's cast shadow falls visibly on the ground.
-    scene.camera.eye = Vec3::new(4.5, -5.0, 2.5);
-    let style = StyleDials::preset("clean").unwrap();
-    let (w, h) = (320, 180);
-
-    scene.shadows = false;
-    let (px_no_shadow, info_no_shadow) = gpu.render(w, h, &scene, &style);
-
-    scene.shadows = true;
-    let (px_shadow, info_shadow) = gpu.render(w, h, &scene, &style);
-
-    assert!(
-        info_shadow.draw_calls > info_no_shadow.draw_calls,
-        "expected shadow pass to add draw calls ({} vs {})",
-        info_shadow.draw_calls,
-        info_no_shadow.draw_calls
-    );
-    // Count pixels that became noticeably darker when directional shadows are enabled.
-    let darkened = px_no_shadow
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .zip(px_shadow.as_chunks::<4>().0.iter())
-        .filter(|(a, b)| {
-            let la = a[0] as i32 + a[1] as i32 + a[2] as i32;
-            let lb = b[0] as i32 + b[1] as i32 + b[2] as i32;
-            la - lb > 24
-        })
-        .count();
-    assert!(
-        darkened > 40,
-        "expected directional shadow to darken ground/car pixels, only {darkened} changed"
-    );
-}
-
-/// Fitted upgrades show on the body: their kit pieces are drawn, a stock piece they replace is not, and the
-/// body sits lower on lowered suspension.
-#[test]
-fn fitted_upgrades_change_the_body() {
-    use apex_render::bodies::{kit_pieces, piece_drawn, Detailed};
-    let gt4 = Detailed::FlatSix;
-    let kit = kit_pieces(gt4);
-    let idx = |n: &str| kit.iter().position(|(k, _)| *k == n).unwrap();
-    let (stock, cs) = (idx("wing-stock"), idx("wing-cs"));
-    assert!(piece_drawn(kit, 0, stock));
-    assert!(!piece_drawn(kit, 0, cs));
-    assert!(piece_drawn(kit, 1 << cs, cs));
-    assert!(!piece_drawn(kit, 1 << cs, stock));
-    let mut d = CarDims::from_spec(
-        &apex_spec::parse_vehicle(&root("vehicles/flat6-cayman-gt4.json")).unwrap(),
-    )
-    .unwrap();
-    let low = |d: &CarDims| {
-        let (b, _, _) = car_mesh_data(d);
-        (
-            b.vertices.len(),
-            b.vertices.iter().map(|v| v.pos[2]).fold(f32::MAX, f32::min),
+        }}"##
         )
     };
-    let (n0, z0) = low(&d);
-    d.fitted.pieces = 1 << idx("bonnet-vented") | 1 << idx("skirts");
-    d.fitted.ride_mm = -30;
-    let (n1, z1) = low(&d);
-    assert!(n1 >= n0);
-    assert!((z0 - z1 - 0.03).abs() < 1e-3, "{z0} {z1}");
+    let on = render(&mut g, &scene(true));
+    let off = render(&mut g, &scene(false));
+    // Looking straight down with the light from +x: the cube's shadow falls about 0.9 m to its left.
+    let far = px(&on, 10, 10);
+    assert!(close(far, hex8("#c0c0c0"), 4), "lit ground {far:?}");
+    let differs = (0..W)
+        .flat_map(|x| (0..H).map(move |y| (x, y)))
+        .filter(|&(x, y)| !close(px(&on, x, y), px(&off, x, y), 8))
+        .count();
+    assert!(differs > 20, "shadows changed only {differs} pixels");
+    let shaded = (0..W)
+        .flat_map(|x| (0..H).map(move |y| (x, y)))
+        .filter(|&(x, y)| close(px(&on, x, y), hex8("#404060"), 6))
+        .count();
+    assert!(
+        shaded > 20,
+        "only {shaded} ground pixels in the shade colour"
+    );
 }
 
-/// The film look runs (the shader takes every part of it) and changes the picture; off, it changes nothing.
 #[test]
-fn the_film_look_grades_and_blurs_but_off_is_the_plain_picture() {
-    let Some(mut gpu) = Headless::new() else {
-        eprintln!("no GPU adapter: skipping");
-        return;
+fn sphere_normals_give_flat_faces_a_rounded_shadow() {
+    let Some(mut g) = gpu() else { return };
+    let scene = |blend: f32| {
+        format!(
+            r##"{{
+            "style": {{ {PLAIN}, "key_azimuth_deg": 0, "key_elevation_deg": 0, "cast_shadows": false }},
+            "camera": {{ "eye": [0, 0, 5], "target": [0, 0, 0], "fov_deg": 30 }},
+            "objects": [ {{ "mesh": "cube", "material": {{ "color": "#ffffff", "shade": "#000080",
+                            "shade_threshold": 0.0, "line_width": 0, "sphere_normals": {blend} }} }} ]
+        }}"##
+        )
     };
-    let scene = car_scene(&mut gpu.renderer, &gpu.device);
-    let style = StyleDials::preset("clean").unwrap();
-    let (w, h) = (320, 180);
-    let (plain, _) = gpu.render(w, h, &scene, &style);
-    gpu.renderer.set_film(Film::OFF, true);
-    let (off, _) = gpu.render(w, h, &scene, &style);
-    assert_eq!(plain, off);
-    let film = Film {
-        lift: [0.06, 0.02, 0.0],
-        gain: [1.1, 1.0, 0.85],
-        flare: 1.0,
-        focus: 6.0,
-        dof: 1.0,
-        blur: 1.0,
+    let flat = render(&mut g, &scene(0.0));
+    let round = render(&mut g, &scene(1.0));
+    let (l, r, y) = (W / 2 - 12, W / 2 + 12, H / 2);
+    // The front face points at the camera, at right angles to the light: one colour across it.
+    assert!(close(px(&flat, l, y), px(&flat, r, y), 4));
+    // Bent towards a sphere, its right half turns to the light and its left half away.
+    assert!(
+        close(px(&round, r, y), hex8("#ffffff"), 4),
+        "{:?}",
+        px(&round, r, y)
+    );
+    assert!(
+        close(px(&round, l, y), hex8("#000080"), 4),
+        "{:?}",
+        px(&round, l, y)
+    );
+}
+
+#[test]
+fn line_width_and_render_scale_behave() {
+    let Some(mut g) = gpu() else { return };
+    let scene = |width: f32, scale: f32| {
+        format!(
+            r##"{{
+            "style": {{ {PLAIN}, "render_scale": {scale}, "sky_top": "#ffffff", "sky_horizon": "#ffffff" }},
+            "camera": {{ "eye": [0, 0, 6], "target": [0, 0, 0] }},
+            "objects": [ {{ "mesh": "torus", "rotation_deg": [90, 0, 0],
+                            "material": {{ "color": "#ffffff", "shade": "#ffffff", "line_width": {width}, "line_color": "#000000" }} }} ]
+        }}"##
+        )
     };
-    gpu.renderer.set_film(film, true);
-    let (graded, _) = gpu.render(w, h, &scene, &style);
-    // Warmer: more red than blue over the whole picture than before.
-    let warmth = |px: &[u8]| px.chunks(4).map(|p| p[0] as f64 - p[2] as f64).sum::<f64>();
-    assert!(warmth(&graded) > warmth(&plain) + (w * h) as f64 * 2.0);
+    let dark = |img: &[u8]| img.chunks_exact(4).filter(|p| p[0] < 128).count();
+    let thin = dark(&render(&mut g, &scene(1.0, 2.0)));
+    let thick = dark(&render(&mut g, &scene(4.0, 2.0)));
+    let none = dark(&render(&mut g, &scene(0.0, 2.0)));
+    assert_eq!(none, 0);
+    assert!(thick > thin * 2 && thin > 50, "thin {thin}, thick {thick}");
+    // Width is in output pixels: the same at any internal resolution (within the rounding of edges).
+    let preview = dark(&render(&mut g, &scene(4.0, 1.0)));
+    let ratio = preview as f32 / thick as f32;
+    assert!(
+        (0.7..1.3).contains(&ratio),
+        "preview {preview} vs final {thick}"
+    );
+}
+
+#[test]
+fn shadow_map_holds_every_object_where_it_is() {
+    // Regression: with two objects, the second one's model matrix was read from the wrong place.
+    let Some(mut g) = gpu() else { return };
+    let file = SceneFile::from_json(
+        r##"{
+        "style": { "key_azimuth_deg": 30, "key_elevation_deg": 45 },
+        "camera": { "eye": [0, 4, 8], "target": [0, 0, 0] },
+        "objects": [ { "mesh": "sphere", "position": [0, 1, 0] }, { "mesh": "plane", "scale": 10 } ]
+    }"##,
+    )
+    .unwrap();
+    let (scene, style) = g.load_scene(&file, Path::new(".")).unwrap();
+    g.render(W, H, &scene, &style);
+    let (map, vp) = g.renderer.read_shadow_map(&g.device, &g.queue);
+    for p in [
+        Vec3::new(3.0, 0.0, -3.0),
+        Vec3::new(-3.0, 0.0, 3.0),
+        Vec3::new(4.0, 0.0, 4.0),
+    ] {
+        let c = vp * p.extend(1.0);
+        let n = c.truncate() / c.w;
+        let (x, y) = (
+            ((n.x * 0.5 + 0.5) * 2048.0) as usize,
+            ((0.5 - n.y * 0.5) * 2048.0) as usize,
+        );
+        let stored = map[y.min(2047) * 2048 + x.min(2047)];
+        assert!(
+            (stored - n.z).abs() < 0.003,
+            "{p}: stored {stored}, expected {}",
+            n.z
+        );
+    }
+}
+
+#[test]
+fn gltf_models_load_with_transforms_and_colours() {
+    let m = gltf_load::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/pyramid.gltf"))
+        .expect("fixture loads");
+    assert_eq!(m.indices.len(), 18);
+    // Parent scale 2, child moved up 0.5: the 1 m pyramid spans y 1..3 and x -1..1.
+    let (lo, hi) = m.bounds();
+    assert!((lo - Vec3::new(-1.0, 1.0, -1.0)).length() < 1e-4, "{lo}");
+    assert!((hi - Vec3::new(1.0, 3.0, 1.0)).length() < 1e-4, "{hi}");
+    assert!(m.vertices.iter().all(|v| v.color == [1.0, 0.0, 0.0]));
+    assert!(m
+        .vertices
+        .iter()
+        .all(|v| (Vec3::from(v.normal).length() - 1.0).abs() < 1e-3));
+}
+
+#[test]
+fn colours_are_picked_in_srgb_and_lit_in_linear() {
+    assert!((srgb_to_linear(0.5) - 0.214).abs() < 1e-3);
+    let m = Material {
+        color: "#808080".into(),
+        ..Default::default()
+    }
+    .to_gpu();
+    assert!((m.color[0] - 0.2158).abs() < 1e-3);
 }

@@ -1,0 +1,7 @@
+{
+  "name": "Preview (fast)",
+  "render_scale": 0.5,
+  "edge_width": 1.0,
+  "cast_shadows": false,
+  "bloom": 0.0
+}

@@ -1,0 +1,380 @@
+{
+  "style": {
+    "preset": "cinematic",
+    "key_azimuth_deg": -25,
+    "key_elevation_deg": 22
+  },
+  "camera": {
+    "eye": [
+      -1.2,
+      1.0,
+      3.2
+    ],
+    "target": [
+      0.15,
+      1.15,
+      0
+    ],
+    "fov_deg": 26,
+    "roll_deg": -6
+  },
+  "materials": {
+    "skin": {
+      "color": "#ffe6d8",
+      "shade": "#eba49e",
+      "shade_threshold": 0.15,
+      "sphere_normals": 0.85,
+      "rim": 0.35,
+      "rim_color": "#fff2e6",
+      "line_color": "#5a2f2f"
+    },
+    "hair": {
+      "color": "#3a3f66",
+      "shade": "#1d1f3d",
+      "shade_threshold": 0.25,
+      "specular": 0.6,
+      "specular_size": 0.35,
+      "rim": 0.4,
+      "rim_color": "#9fb6ff",
+      "line_color": "#120f22"
+    },
+    "coat": {
+      "color": "#f4f1ea",
+      "shade": "#a9a6c4",
+      "shade2": "#7d7aa0",
+      "shade2_threshold": -0.5
+    },
+    "sash": {
+      "color": "#c8323c",
+      "shade": "#7a1a35"
+    },
+    "steel": {
+      "color": "#dfe6f0",
+      "shade": "#6c7590",
+      "specular": 1.2,
+      "specular_size": 0.25,
+      "rim": 0.6
+    },
+    "blade_glow": {
+      "color": "#8fd2ff",
+      "emissive": 2.5,
+      "line_width": 0
+    },
+    "ground": {
+      "color": "#c9d7b8",
+      "shade": "#8d9cb0",
+      "line_width": 0
+    },
+    "stone": {
+      "color": "#d9d2c3",
+      "shade": "#8f8aa3",
+      "softness": 0.05
+    }
+  },
+  "objects": [
+    {
+      "name": "ground",
+      "mesh": "plane",
+      "scale": [
+        400,
+        1,
+        400
+      ],
+      "material": "ground"
+    },
+    {
+      "name": "pillar",
+      "mesh": "cylinder",
+      "position": [
+        -1.6,
+        1.5,
+        -1.8
+      ],
+      "scale": [
+        0.45,
+        3,
+        0.45
+      ],
+      "material": "stone"
+    },
+    {
+      "name": "pillar cap",
+      "mesh": "cube",
+      "position": [
+        -1.6,
+        3.05,
+        -1.8
+      ],
+      "scale": [
+        1.2,
+        0.2,
+        1.2
+      ],
+      "material": "stone"
+    },
+    {
+      "name": "boulder",
+      "mesh": "sphere",
+      "position": [
+        1.9,
+        0.25,
+        -1.2
+      ],
+      "scale": [
+        0.7,
+        0.45,
+        0.6
+      ],
+      "material": "stone"
+    },
+    {
+      "name": "legs",
+      "mesh": "cylinder",
+      "position": [
+        0,
+        0.42,
+        0
+      ],
+      "scale": [
+        0.2,
+        0.84,
+        0.16
+      ],
+      "material": "coat",
+      "id": 2
+    },
+    {
+      "name": "coat",
+      "mesh": "cylinder",
+      "position": [
+        0,
+        0.95,
+        0
+      ],
+      "scale": [
+        0.26,
+        0.6,
+        0.2
+      ],
+      "material": "coat",
+      "id": 2
+    },
+    {
+      "name": "sash",
+      "mesh": "torus",
+      "position": [
+        0,
+        0.78,
+        0
+      ],
+      "scale": [
+        0.27,
+        0.12,
+        0.21
+      ],
+      "material": "sash"
+    },
+    {
+      "name": "neck",
+      "mesh": "cylinder",
+      "position": [
+        0,
+        1.3,
+        0
+      ],
+      "scale": [
+        0.06,
+        0.12,
+        0.06
+      ],
+      "material": "skin",
+      "id": 1
+    },
+    {
+      "name": "head",
+      "mesh": "sphere",
+      "position": [
+        0,
+        1.5,
+        0
+      ],
+      "scale": [
+        0.2,
+        0.22,
+        0.2
+      ],
+      "material": "skin",
+      "id": 1
+    },
+    {
+      "name": "hair",
+      "mesh": "sphere",
+      "position": [
+        -0.01,
+        1.57,
+        -0.03
+      ],
+      "scale": [
+        0.215,
+        0.2,
+        0.215
+      ],
+      "material": "hair",
+      "id": 3
+    },
+    {
+      "name": "fringe",
+      "mesh": "sphere",
+      "position": [
+        0.05,
+        1.62,
+        0.12
+      ],
+      "rotation_deg": [
+        -35,
+        20,
+        0
+      ],
+      "scale": [
+        0.16,
+        0.06,
+        0.12
+      ],
+      "material": "hair",
+      "id": 3
+    },
+    {
+      "name": "ponytail",
+      "mesh": "sphere",
+      "position": [
+        -0.12,
+        1.42,
+        -0.2
+      ],
+      "rotation_deg": [
+        30,
+        0,
+        20
+      ],
+      "scale": [
+        0.07,
+        0.24,
+        0.07
+      ],
+      "material": "hair",
+      "id": 3
+    },
+    {
+      "name": "arm",
+      "mesh": "cylinder",
+      "position": [
+        0.3,
+        1.0,
+        0.05
+      ],
+      "rotation_deg": [
+        -20,
+        0,
+        25
+      ],
+      "scale": [
+        0.06,
+        0.5,
+        0.06
+      ],
+      "material": "coat",
+      "id": 2
+    },
+    {
+      "name": "hand",
+      "mesh": "sphere",
+      "position": [
+        0.42,
+        0.77,
+        0.14
+      ],
+      "scale": 0.055,
+      "material": "skin"
+    },
+    {
+      "name": "hilt",
+      "mesh": "cylinder",
+      "position": [
+        0.44,
+        0.74,
+        0.2
+      ],
+      "rotation_deg": [
+        70,
+        0,
+        0
+      ],
+      "scale": [
+        0.025,
+        0.2,
+        0.025
+      ],
+      "material": "sash"
+    },
+    {
+      "name": "guard",
+      "mesh": "cube",
+      "position": [
+        0.44,
+        0.71,
+        0.3
+      ],
+      "rotation_deg": [
+        70,
+        0,
+        0
+      ],
+      "scale": [
+        0.12,
+        0.015,
+        0.04
+      ],
+      "material": "steel"
+    },
+    {
+      "name": "blade",
+      "mesh": "cube",
+      "position": [
+        0.44,
+        0.53,
+        0.8
+      ],
+      "rotation_deg": [
+        70,
+        0,
+        0
+      ],
+      "scale": [
+        0.05,
+        1.05,
+        0.012
+      ],
+      "material": "steel"
+    },
+    {
+      "name": "blade edge",
+      "mesh": "cube",
+      "position": [
+        0.44,
+        0.555,
+        0.81
+      ],
+      "rotation_deg": [
+        70,
+        0,
+        0
+      ],
+      "scale": [
+        0.012,
+        1.0,
+        0.016
+      ],
+      "material": "blade_glow"
+    }
+  ]
+}

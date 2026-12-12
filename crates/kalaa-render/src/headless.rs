@@ -1,5 +1,8 @@
-//! Rendering without a window, for tests, the sample-frame tool and future thumbnail generation.
+//! Rendering without a window: the offline path for finished frames, the CLI and tests.
 
+use std::path::Path;
+
+use crate::scene_file::{SceneError, SceneFile};
 use crate::{FrameInfo, Renderer, Scene, StyleDials};
 
 /// A GPU device with an offscreen target that renders frames to RGBA bytes.
@@ -28,9 +31,9 @@ impl Headless {
             let adapter_info = adapter.get_info();
             let (device, queue) = adapter
                 .request_device(&wgpu::DeviceDescriptor {
-                    label: Some("apex-render headless"),
-                    required_limits: wgpu::Limits::downlevel_webgl2_defaults()
-                        .using_resolution(adapter.limits()),
+                    label: Some("kalaa headless"),
+                    // Offline frames are big (internal resolution is output times render_scale).
+                    required_limits: wgpu::Limits::default().using_resolution(adapter.limits()),
                     ..Default::default()
                 })
                 .await
@@ -43,6 +46,19 @@ impl Headless {
                 adapter_info,
             })
         })
+    }
+
+    /// Load a scene file: upload its meshes and return the scene and its look. Relative model paths start at
+    /// `base_dir` (normally the scene file's folder).
+    pub fn load_scene(
+        &mut self,
+        file: &SceneFile,
+        base_dir: &Path,
+    ) -> Result<(Scene, StyleDials), SceneError> {
+        let style = file.style()?;
+        let (device, renderer) = (&self.device, &mut self.renderer);
+        let scene = file.build(base_dir, |m| renderer.add_mesh(device, m))?;
+        Ok((scene, style))
     }
 
     /// Render one frame and read it back as tightly packed sRGB RGBA bytes, `width * height * 4` long.
