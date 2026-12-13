@@ -17,12 +17,26 @@ pub struct Vertex {
     /// so a hard-edged mesh (a cube, a sharp hairline) keeps a closed outline instead of splitting at its
     /// corners. See [`MeshData::bake_line_normals`].
     pub line_normal: [f32; 3],
+    /// Texture coordinates (glTF convention: 0,0 is the image's top left). Ignored without a texture.
+    pub uv: [f32; 2],
+}
+
+/// An RGBA8 image in sRGB, as a mesh's colour texture. It multiplies both the lit and the shade colour
+/// (like VRoid's MToon `shadeMultiplyTexture` when that is the same image), and its alpha can cut holes
+/// (see `Material::alpha_cutoff`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TextureData {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MeshData {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
+    /// Colour texture, sampled with each vertex's `uv`. None draws plain white.
+    pub texture: Option<std::sync::Arc<TextureData>>,
 }
 
 fn v(pos: Vec3, normal: Vec3, color: [f32; 3]) -> Vertex {
@@ -31,6 +45,7 @@ fn v(pos: Vec3, normal: Vec3, color: [f32; 3]) -> Vertex {
         normal: normal.to_array(),
         color,
         line_normal: normal.to_array(),
+        uv: [0.0; 2],
     }
 }
 
@@ -48,6 +63,9 @@ impl MeshData {
 
     /// Append another mesh, transformed.
     pub fn append(&mut self, other: &MeshData, transform: Mat4) {
+        if self.texture.is_none() {
+            self.texture = other.texture.clone();
+        }
         let base = self.vertices.len() as u32;
         let normal_m = transform.inverse().transpose();
         let flip = transform.determinant() < 0.0;
@@ -63,6 +81,7 @@ impl MeshData {
                 normal: tn(vert.normal),
                 color: vert.color,
                 line_normal: tn(vert.line_normal),
+                uv: vert.uv,
             });
         }
         for tri in other.indices.chunks_exact(3) {

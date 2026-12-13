@@ -98,6 +98,8 @@ struct Instance {
 }
 
 struct GpuMesh {
+    /// The mesh's texture (or a white pixel) and sampler, as bind group 1 of the scene shaders.
+    texture: wgpu::BindGroup,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     count: u32,
@@ -287,6 +289,8 @@ pub struct Renderer {
     resolve_pipeline: wgpu::RenderPipeline,
     shadow_layout: wgpu::BindGroupLayout,
     globals_layout: wgpu::BindGroupLayout,
+    mesh_texture_layout: wgpu::BindGroupLayout,
+    mesh_sampler: wgpu::Sampler,
     bloom_extract_layout: wgpu::BindGroupLayout,
     bloom_blur_layout: wgpu::BindGroupLayout,
     post_layout: wgpu::BindGroupLayout,
@@ -405,7 +409,83 @@ fn smp(binding: u32, sampler: &wgpu::Sampler) -> wgpu::BindGroupEntry<'_> {
     }
 }
 
-fn upload_mesh(device: &wgpu::Device, data: &MeshData) -> GpuMesh {
+/// Halve an RGBA8 image (2x2 box filter), for mipmaps.
+fn half_image(w: u32, h: u32, src: &[u8]) -> (u32, u32, Vec<u8>) {
+    let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+    let mut out = vec![0u8; (nw * nh * 4) as usize];
+    for y in 0..nh {
+        for x in 0..nw {
+            for c in 0..4 {
+                let mut sum = 0u32;
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let sx = (x * 2 + dx).min(w - 1);
+                    let sy = (y * 2 + dy).min(h - 1);
+                    sum += src[((sy * w + sx) * 4 + c) as usize] as u32;
+                }
+                out[((y * nw + x) * 4 + c) as usize] = ((sum + 2) / 4) as u8;
+            }
+        }
+    }
+    (nw, nh, out)
+}
+
+fn upload_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    tex: Option<&crate::mesh::TextureData>,
+) -> wgpu::TextureView {
+    let white = crate::mesh::TextureData { width: 1, height: 1, rgba: vec![255; 4] };
+    let tex = match tex {
+        Some(t) if t.width > 0 && t.height > 0 && t.rgba.len() >= (t.width * t.height * 4) as usize => t,
+        _ => &white,
+    };
+    let mips = 32 - tex.width.max(tex.height).leading_zeros();
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("mesh texture"),
+        size: wgpu::Extent3d { width: tex.width, height: tex.height, depth_or_array_layers: 1 },
+        mip_level_count: mips,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let (mut w, mut h, mut data) = (tex.width, tex.height, tex.rgba.clone());
+    for level in 0..mips {
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: level,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &data,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: Some(h) },
+            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        );
+        if level + 1 < mips {
+            (w, h, data) = half_image(w, h, &data);
+        }
+    }
+    texture.create_view(&Default::default())
+}
+
+fn upload_mesh(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    layout: &wgpu::BindGroupLayout,
+    sampler: &wgpu::Sampler,
+    data: &MeshData,
+) -> GpuMesh {
+    let view = upload_texture(device, queue, data.texture.as_deref());
+    let texture = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("mesh texture"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
+            smp(1, sampler),
+        ],
+    });
     let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("mesh vertices"),
         contents: bytemuck::cast_slice(&data.vertices),
@@ -417,6 +497,7 @@ fn upload_mesh(device: &wgpu::Device, data: &MeshData) -> GpuMesh {
         usage: wgpu::BufferUsages::INDEX,
     });
     GpuMesh {
+        texture,
         vertices,
         indices,
         count: data.indices.len() as u32,
@@ -527,6 +608,20 @@ impl Renderer {
                 comparison_sampler_entry(3),
             ],
         });
+        let mesh_texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("mesh texture"),
+            entries: &[texture_entry(0, true), sampler_entry(1)],
+        });
+        let mesh_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("mesh texture"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 4,
+            ..Default::default()
+        });
         let bloom_extract_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("bloom extract"),
@@ -581,7 +676,7 @@ impl Renderer {
         let resolve_uniform = mk_uniform("resolve", std::mem::size_of::<ResolveUniform>());
 
         let vertex_attrs = wgpu::vertex_attr_array![
-            0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 3 => Float32x3
+            0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 3 => Float32x3, 4 => Float32x2
         ];
         let vertex_buffers = [Some(wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<Vertex>() as u64,
@@ -632,7 +727,7 @@ impl Renderer {
 
         let scene_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("scene"),
-            bind_group_layouts: &[Some(&globals_layout)],
+            bind_group_layouts: &[Some(&globals_layout), Some(&mesh_texture_layout)],
             immediate_size: 0,
         });
         let target = |format| {
@@ -752,6 +847,8 @@ impl Renderer {
             resolve_pipeline,
             shadow_layout,
             globals_layout,
+            mesh_texture_layout,
+            mesh_sampler,
             bloom_extract_layout,
             bloom_blur_layout,
             post_layout,
@@ -789,8 +886,8 @@ impl Renderer {
         })
     }
 
-    pub fn add_mesh(&mut self, device: &wgpu::Device, data: &MeshData) -> MeshId {
-        let gpu = upload_mesh(device, data);
+    pub fn add_mesh(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, data: &MeshData) -> MeshId {
+        let gpu = upload_mesh(device, queue, &self.mesh_texture_layout, &self.mesh_sampler, data);
         if let Some(idx) = self.free_meshes.pop() {
             self.meshes[idx as usize] = Some(gpu);
             MeshId(idx)
@@ -801,8 +898,8 @@ impl Renderer {
         }
     }
 
-    pub fn replace_mesh(&mut self, device: &wgpu::Device, id: MeshId, data: &MeshData) {
-        let gpu = upload_mesh(device, data);
+    pub fn replace_mesh(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, id: MeshId, data: &MeshData) {
+        let gpu = upload_mesh(device, queue, &self.mesh_texture_layout, &self.mesh_sampler, data);
         if let Some(slot) = self.meshes.get_mut(id.0 as usize) {
             if slot.is_none() {
                 self.free_meshes.retain(|&f| f != id.0);
@@ -1082,7 +1179,7 @@ impl Renderer {
                     if mat.receive_shadows { 1.0 } else { 0.0 },
                 ],
                 rim: v3(mat.rim_color, mat.rim),
-                rim2: [mat.rim_width, it.id.clamp(1, 60_000) as f32, 0.0, 0.0],
+                rim2: [mat.rim_width, it.id.clamp(1, 60_000) as f32, mat.alpha_cutoff, 0.0],
                 line: v3(mat.line_color, mat.line_width),
                 sphere: [sc.x, sc.y, sc.z, mat.sphere_normals],
             });
@@ -1343,6 +1440,7 @@ impl Renderer {
                 pass.set_pipeline(pipeline);
                 for &(mesh, start, end) in &scene_ranges {
                     if let Some(m) = self.meshes[mesh.0 as usize].as_ref() {
+                        pass.set_bind_group(1, &m.texture, &[]);
                         pass.set_vertex_buffer(0, m.vertices.slice(..));
                         pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
                         pass.draw_indexed(0..m.count, 0, start..end);

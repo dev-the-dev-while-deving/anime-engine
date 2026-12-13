@@ -28,7 +28,7 @@ struct Instance {
     shade2: vec4f, // rgb, w = threshold (below -1 = off)
     light: vec4f,  // x = softness, y = specular, z = specular size, w = receives shadows
     rim: vec4f,    // rgb, w = strength
-    rim2: vec4f,   // x = width, y = object id, zw unused
+    rim2: vec4f,   // x = width, y = object id, z = texture alpha cutoff (0 = off), w unused
     line: vec4f,   // rgb, w = hull width in output px
     sphere: vec4f, // xyz = sphere centre (world), w = blend
 };
@@ -37,12 +37,16 @@ struct Instance {
 @group(0) @binding(1) var<storage, read> inst: array<Instance>;
 @group(0) @binding(2) var shadow_tex: texture_depth_2d;
 @group(0) @binding(3) var shadow_smp: sampler_comparison;
+// The mesh's colour texture (white when it has none).
+@group(1) @binding(0) var mesh_tex: texture_2d<f32>;
+@group(1) @binding(1) var mesh_smp: sampler;
 
 struct VIn {
     @location(0) pos: vec3f,
     @location(1) normal: vec3f,
     @location(2) color: vec3f,
     @location(3) line_normal: vec3f,
+    @location(4) uv: vec2f,
     @builtin(instance_index) index: u32,
 };
 
@@ -53,6 +57,7 @@ struct VOut {
     @location(2) vcol: vec3f,
     @location(3) view_z: f32,
     @location(4) @interpolate(flat) index: u32,
+    @location(5) uv: vec2f,
 };
 
 @vertex
@@ -65,6 +70,7 @@ fn vs(v: VIn) -> VOut {
     o.world = world.xyz;
     o.normal = nm * v.normal;
     o.vcol = v.color;
+    o.uv = v.uv;
     // Right-handed perspective: clip.w is the linear view-space depth.
     o.view_z = o.clip.w;
     o.index = v.index;
@@ -101,6 +107,11 @@ fn sample_shadow(world: vec3f, n: vec3f, ndl: f32) -> f32 {
 @fragment
 fn fs(i: VOut, @builtin(front_facing) front: bool) -> FOut {
     let it = inst[i.index];
+    let tex = textureSample(mesh_tex, mesh_smp, i.uv);
+    if (it.rim2.z > 0.0 && tex.a < it.rim2.z) {
+        discard;
+    }
+    let vcol = i.vcol * tex.rgb;
     var n = normalize(i.normal);
     if (!front) {
         n = -n;
@@ -121,7 +132,7 @@ fn fs(i: VOut, @builtin(front_facing) front: bool) -> FOut {
     var c: vec3f;
     if (it.color.w > 0.0) {
         // Emissive: flat colour, no light.
-        c = it.color.rgb * i.vcol * it.color.w;
+        c = it.color.rgb * vcol * it.color.w;
     } else {
         // Cast shadows: a hard-ish band of their own, landing in the shade colour like a painted shadow.
         var shadow = 1.0;
@@ -138,7 +149,7 @@ fn fs(i: VOut, @builtin(front_facing) front: bool) -> FOut {
             let b2 = smoothstep(it.shade2.w - soft, it.shade2.w + soft, ndl);
             dark = mix(it.shade2.rgb * g.ambient.rgb, dark, b2);
         }
-        c = mix(dark, lit, band) * i.vcol;
+        c = mix(dark, lit, band) * vcol;
 
         // Cel highlight: a shape, not a gradient, and only where the light reaches.
         if (it.light.y > 0.0) {

@@ -21,8 +21,37 @@ cargo build --release
 ./target/release/kalaa presets                                                       # built-in looks
 ```
 
+## Make a character
+
+Design the character in [VRoid Studio](https://vroid.com/en/studio) (free; sliders and hand-painted textures for
+face, hair, body and outfit), export it as VRM, and Kalaa renders it with its textures, VRoid's toon shading
+settings, expressions and pose:
+
+```sh
+sh scripts/fetch-sample-vrm.sh                       # or use your own VRoid export
+./target/release/kalaa character preview samples/vroid-sample.vrm -o sheet.png --expression happy
+```
+
+In a shot, a VRM is an object like any other glTF: `{ "mesh": { "gltf": "my-character.vrm" }, "pose": {...},
+"expression": {"happy": 1} }`. See [docs/VROID.md](docs/VROID.md).
+
+![A VRoid Studio sample character rendered by Kalaa](docs/img/vroid-sample.png)
+
+The older JSON character builder (a spec applied to MakeHuman's CC0 body) is still there for quick stand-ins;
+see [docs/CHARACTERS.md](docs/CHARACTERS.md).
+
 It needs a GPU with Vulkan, Metal or DirectX 12. On a machine without one, a software driver works (on
 Ubuntu: `apt install mesa-vulkan-drivers`).
+
+## Animate it
+
+```sh
+./target/release/kalaa animate animations/vroid-hello.json -o hello.mp4
+```
+
+A clip is a shot plus tracks of keys: `{ "target": "objects.girl.pose.rightLowerArm", "keys": [[2.9, [0,0,-70]], [3.2, [0,0,-45]]] }`.
+Any value in the shot can be keyed (pose joints, expressions, camera, position). Keys ease in and out, pose to
+pose, unless a key says `"linear"` or `"step"`. Frames go to PNG and ffmpeg joins them into an MP4.
 
 ## A shot
 

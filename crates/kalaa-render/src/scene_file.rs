@@ -49,6 +49,10 @@ pub struct Object {
     /// Line-pass group: objects sharing an id get no line between them. Defaults to a unique id per object.
     pub id: Option<u32>,
     pub visible: bool,
+    /// For a rigged glTF (a character): extra joint rotations by joint name, Euler degrees (y, x, z order).
+    pub pose: BTreeMap<String, Vec3>,
+    /// For a glTF with morph targets: weights by target name (expressions such as `blink`, `happy`, `aa`).
+    pub expression: BTreeMap<String, f32>,
 }
 
 impl Default for Object {
@@ -62,6 +66,8 @@ impl Default for Object {
             material: Value::Null,
             id: None,
             visible: true,
+            pose: BTreeMap::new(),
+            expression: BTreeMap::new(),
         }
     }
 }
@@ -232,6 +238,38 @@ impl SceneFile {
             if !obj.visible {
                 continue;
             }
+            let r = obj.rotation_deg;
+            let rot = Quat::from_euler(
+                EulerRot::YXZ,
+                r.y.to_radians(),
+                r.x.to_radians(),
+                r.z.to_radians(),
+            );
+            let model = Mat4::from_scale_rotation_translation(obj.scale.vec(), rot, obj.position);
+            // A character made by the character creator: one draw per material, with its own toon material.
+            if let (MeshSpec::Gltf { gltf }, Value::Null) = (&obj.mesh, &obj.material) {
+                let parts = crate::gltf_load::load_character(&base_dir.join(gltf), &obj.pose, &obj.expression)
+                    .map_err(|e| SceneError::Mesh(label.clone(), e.to_string()))?;
+                if parts.iter().any(|p| p.toon.is_some()) {
+                    next_id += 1;
+                    let base_id = obj.id.unwrap_or(20_000 + next_id * 64);
+                    for p in parts {
+                        let material: Material = match &p.toon {
+                            Some(t) => serde_json::from_value(t.clone()).map_err(|e| {
+                                SceneError::Material(format!("{label} / {}: {e}", p.material))
+                            })?,
+                            None => Material::default(),
+                        };
+                        items.push(DrawItem {
+                            mesh: upload(&p.mesh),
+                            model,
+                            material: material.to_gpu(),
+                            id: (base_id + p.line_group.unwrap_or(40)).clamp(1, 60_000),
+                        });
+                    }
+                    continue;
+                }
+            }
             let key = format!("{:?}", obj.mesh);
             let mesh = match meshes.get(&key) {
                 Some(&m) => m,
@@ -244,14 +282,6 @@ impl SceneFile {
                 }
             };
             let material = self.material(&obj.material)?;
-            let r = obj.rotation_deg;
-            let rot = Quat::from_euler(
-                EulerRot::YXZ,
-                r.y.to_radians(),
-                r.x.to_radians(),
-                r.z.to_radians(),
-            );
-            let model = Mat4::from_scale_rotation_translation(obj.scale.vec(), rot, obj.position);
             let id = obj.id.unwrap_or_else(|| {
                 // Ids given explicitly may collide with automatic ones; keep automatic ones high.
                 next_id += 1;
