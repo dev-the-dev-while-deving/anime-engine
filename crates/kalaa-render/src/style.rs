@@ -57,6 +57,39 @@ pub struct StyleDials {
     // Background (where nothing is drawn).
     pub sky_top: String,
     pub sky_horizon: String,
+    /// A sun disc and glow in the sky, towards the key light: its size (0 off, 1 a large glow).
+    pub sun_size: f32,
+    pub sun_color: String,
+    /// Wisps of cloud across the sky, 0 off to 1 overcast.
+    pub clouds: f32,
+    pub cloud_color: String,
+
+    // Atmosphere.
+    /// Aerial perspective: far things fade into this colour.
+    pub fog_color: String,
+    /// How quickly they fade, per metre (0.01 hazy, 0.002 clear mountain air), 0 off.
+    pub fog_density: f32,
+    /// No fog nearer than this, metres.
+    pub fog_start_m: f32,
+    /// Falling snow over the frame, 0 off to 1 a blizzard.
+    pub snow: f32,
+    /// Sideways drift of the snow (screen widths per second, negative blows left).
+    pub snow_wind: f32,
+
+    // Effects, usually keyed per cut.
+    /// Speed lines rushing towards a focus (anime shuchusen), 0 off to 1.
+    pub speed_lines: f32,
+    /// Where the speed lines converge, 0-1 across and down the frame.
+    pub speed_x: f32,
+    pub speed_y: f32,
+    /// Impact frame: the picture turns to two-tone ink (0 off to 1).
+    pub impact: f32,
+    /// The ink colour of the impact frame (its paper is white).
+    pub impact_color: String,
+    /// White flash over the frame, 0 to 1.
+    pub flash: f32,
+    /// Black cinema bars, as a fraction of the height on each side (0.12 gives about 2.39:1 on 16:9).
+    pub letterbox: f32,
 
     // Finish.
     /// Glow around bright pixels, 0 off.
@@ -103,6 +136,22 @@ impl Default for StyleDials {
             rim: 1.0,
             sky_top: "#5d8fd8".into(),
             sky_horizon: "#dceeff".into(),
+            sun_size: 0.0,
+            sun_color: "#fff1d6".into(),
+            clouds: 0.0,
+            cloud_color: "#ffffff".into(),
+            fog_color: "#dceeff".into(),
+            fog_density: 0.0,
+            fog_start_m: 10.0,
+            snow: 0.0,
+            snow_wind: 0.05,
+            speed_lines: 0.0,
+            speed_x: 0.5,
+            speed_y: 0.5,
+            impact: 0.0,
+            impact_color: "#120814".into(),
+            flash: 0.0,
+            letterbox: 0.0,
             bloom: 0.25,
             bloom_threshold: 0.95,
             saturation: 1.0,
@@ -195,6 +244,18 @@ impl StyleDials {
         s.vignette = fix(s.vignette, 0.0, 1.0, d.vignette);
         s.grain = fix(s.grain, 0.0, 1.0, d.grain);
         s.dither = fix(s.dither, 0.0, 1.0, d.dither);
+        s.sun_size = fix(s.sun_size, 0.0, 4.0, d.sun_size);
+        s.clouds = fix(s.clouds, 0.0, 1.0, d.clouds);
+        s.fog_density = fix(s.fog_density, 0.0, 1.0, d.fog_density);
+        s.fog_start_m = fix(s.fog_start_m, 0.0, 10000.0, d.fog_start_m);
+        s.snow = fix(s.snow, 0.0, 1.0, d.snow);
+        s.snow_wind = fix(s.snow_wind, -4.0, 4.0, d.snow_wind);
+        s.speed_lines = fix(s.speed_lines, 0.0, 1.0, d.speed_lines);
+        s.speed_x = fix(s.speed_x, -2.0, 3.0, d.speed_x);
+        s.speed_y = fix(s.speed_y, -2.0, 3.0, d.speed_y);
+        s.impact = fix(s.impact, 0.0, 1.0, d.impact);
+        s.flash = fix(s.flash, 0.0, 1.0, d.flash);
+        s.letterbox = fix(s.letterbox, 0.0, 0.45, d.letterbox);
         s.palette.truncate(MAX_PALETTE);
         s
     }

@@ -3,3 +3,5 @@ target/
 *.png
 !docs/img/*.png
 /samples/
+/films/*/build/
+__pycache__/

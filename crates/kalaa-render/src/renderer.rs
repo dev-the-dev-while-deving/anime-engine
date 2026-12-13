@@ -73,6 +73,13 @@ struct PostUniform {
     lift: [f32; 4],
     gain: [f32; 4],
     info: [f32; 4],
+    fog: [f32; 4],
+    sun: [f32; 4],
+    sun_color: [f32; 4],
+    cloud: [f32; 4],
+    fx: [f32; 4],
+    fx2: [f32; 4],
+    impact: [f32; 4],
 }
 
 #[repr(C)]
@@ -489,7 +496,7 @@ fn upload_mesh(
     let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("mesh vertices"),
         contents: bytemuck::cast_slice(&data.vertices),
-        usage: wgpu::BufferUsages::VERTEX,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
     });
     let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("mesh indices"),
@@ -908,6 +915,18 @@ impl Renderer {
         }
     }
 
+    /// Replace a mesh's vertices, keeping its indices and texture (a character posed for a new frame). Falls
+    /// back to a full re-upload when the vertex count changed.
+    pub fn update_vertices(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, id: MeshId, data: &MeshData) {
+        match self.meshes.get_mut(id.0 as usize) {
+            Some(Some(m)) if m.vertices.size() == std::mem::size_of_val(&data.vertices[..]) as u64 => {
+                queue.write_buffer(&m.vertices, 0, bytemuck::cast_slice(&data.vertices));
+                m.bounds = bounding_sphere(&data.vertices);
+            }
+            _ => self.replace_mesh(device, queue, id, data),
+        }
+    }
+
     pub fn remove_mesh(&mut self, id: MeshId) {
         if let Some(slot) = self.meshes.get_mut(id.0 as usize) {
             if slot.take().is_some() {
@@ -1314,7 +1333,29 @@ impl Renderer {
             ],
             lift: [lift[0], lift[1], lift[2], style.dither],
             gain: [gain[0], gain[1], gain[2], palette_count as f32],
-            info: [internal.0 as f32, internal.1 as f32, 0.0, 0.0],
+            info: [internal.0 as f32, internal.1 as f32, scale, 0.0],
+            fog: {
+                let c = crate::style::hex_linear(&style.fog_color, [0.8; 3]);
+                [c[0], c[1], c[2], style.fog_density]
+            },
+            sun: {
+                let d = style.key_dir();
+                [d[0], d[1], d[2], style.sun_size]
+            },
+            sun_color: {
+                let c = crate::style::hex_linear(&style.sun_color, [1.0; 3]);
+                [c[0], c[1], c[2], style.fog_start_m]
+            },
+            cloud: {
+                let c = crate::style::hex_linear(&style.cloud_color, [1.0; 3]);
+                [c[0], c[1], c[2], style.clouds]
+            },
+            fx: [style.snow, style.snow_wind, style.speed_lines, style.impact],
+            fx2: [style.speed_x, style.speed_y, style.letterbox, style.flash],
+            impact: {
+                let c = crate::style::parse_hex(&style.impact_color).unwrap_or([0.07, 0.03, 0.08]);
+                [c[0], c[1], c[2], 0.0]
+            },
         };
         queue.write_buffer(&self.post_uniform, 0, bytemuck::bytes_of(&post));
         let samples = (scale.ceil() as u32).clamp(1, 4);

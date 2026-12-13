@@ -1,0 +1,369 @@
+{
+ "style": {
+  "preset": "cinematic", "render_scale": 1.5,
+  "key_elevation_deg": 13,
+  "key_azimuth_deg": 200,
+  "key_color": "#ffd6a8",
+  "key_intensity": 1.0,
+  "ambient_color": "#b3b9e6",
+  "rim": 1.6,
+  "sky_top": "#1f2a63",
+  "sky_horizon": "#f3a77f",
+  "sun_size": 1.0,
+  "sun_color": "#ffd09a",
+  "clouds": 0.45,
+  "cloud_color": "#f7c6b2",
+  "fog_color": "#a99fcc",
+  "fog_density": 0.0021,
+  "fog_start_m": 30,
+  "bloom": 0.4,
+  "bloom_threshold": 0.88,
+  "saturation": 1.08,
+  "contrast": 1.1,
+  "vignette": 0.32,
+  "grain": 0.05,
+  "snow": 0.45,
+  "snow_wind": 0.12,
+  "letterbox": 0.12,
+  "speed_lines": 0,
+  "impact": 0,
+  "flash": 0,
+  "impact_color": "#14081a"
+ },
+ "camera": {
+  "eye": [
+   0,
+   1.3,
+   6.0
+  ],
+  "target": [
+   0,
+   1.0,
+   0
+  ],
+  "fov_deg": 35,
+  "far": 4000
+ },
+ "materials": {
+  "snow": {
+   "color": "#eef0fa",
+   "shade": "#8b95c6",
+   "line_width": 0,
+   "rim": 0
+  },
+  "far": {
+   "color": "#ffffff",
+   "shade": "#8d90c4",
+   "line_width": 0,
+   "rim": 0,
+   "receive_shadows": false
+  },
+  "rock": {
+   "color": "#7a7b98",
+   "shade": "#45476a",
+   "line_width": 1
+  },
+  "katana": {
+   "color": "#ffffff",
+   "shade": "#8d9ab8",
+   "line_width": 1.1,
+   "rim": 0.8
+  },
+  "longsword": {
+   "color": "#eaf6ff",
+   "shade": "#6f8fb5",
+   "line_width": 1.1,
+   "rim": 0.8
+  },
+  "spark": {
+   "color": "#fff4d8",
+   "emissive": 5.0,
+   "line_width": 0
+  }
+ },
+ "objects": [
+  {
+   "name": "summit",
+   "mesh": {
+    "terrain": {
+     "size": 90,
+     "resolution": 220,
+     "height": 9,
+     "feature": 22,
+     "plateau": 7,
+     "drop": 34,
+     "edge": 16,
+     "seed": 3,
+     "bumps": 0.6
+    }
+   },
+   "material": "snow"
+  },
+  {
+   "name": "range1",
+   "mesh": {
+    "terrain": {
+     "size": 700,
+     "resolution": 200,
+     "height": 150,
+     "feature": 170,
+     "ridged": 0.85,
+     "seed": 11,
+     "peak": 60
+    }
+   },
+   "position": [
+    120,
+    -170,
+    -420
+   ],
+   "material": "far"
+  },
+  {
+   "name": "range2",
+   "mesh": {
+    "terrain": {
+     "size": 900,
+     "resolution": 200,
+     "height": 220,
+     "feature": 220,
+     "ridged": 0.9,
+     "seed": 21,
+     "peak": 160
+    }
+   },
+   "position": [
+    -380,
+    -230,
+    -800
+   ],
+   "material": "far"
+  },
+  {
+   "name": "range3",
+   "mesh": {
+    "terrain": {
+     "size": 3000,
+     "resolution": 240,
+     "height": 420,
+     "feature": 600,
+     "ridged": 0.85,
+     "seed": 5
+    }
+   },
+   "position": [
+    0,
+    -420,
+    -1900
+   ],
+   "material": "far"
+  },
+  {
+   "name": "range4",
+   "mesh": {
+    "terrain": {
+     "size": 1200,
+     "resolution": 180,
+     "height": 260,
+     "feature": 260,
+     "ridged": 0.9,
+     "seed": 33,
+     "peak": 120
+    }
+   },
+   "position": [
+    500,
+    -300,
+    700
+   ],
+   "material": "far"
+  },
+  {
+   "name": "rock1",
+   "mesh": {
+    "rock": 4
+   },
+   "position": [
+    -4.6,
+    0.1,
+    -3.2
+   ],
+   "scale": [
+    0.9,
+    0.7,
+    0.8
+   ],
+   "material": "rock"
+  },
+  {
+   "name": "rock2",
+   "mesh": {
+    "rock": 9
+   },
+   "position": [
+    5.2,
+    0.0,
+    -2.0
+   ],
+   "scale": 0.6,
+   "material": "rock"
+  },
+  {
+   "name": "rock3",
+   "mesh": {
+    "rock": 17
+   },
+   "position": [
+    1.5,
+    -0.1,
+    -5.5
+   ],
+   "scale": [
+    1.4,
+    1.0,
+    1.1
+   ],
+   "material": "rock"
+  },
+  {
+   "name": "ren",
+   "mesh": {
+    "gltf": "../../../samples/vroid-sample.vrm"
+   },
+   "position": [
+    -3.2,
+    0,
+    0
+   ],
+   "rotation_deg": [
+    0,
+    90,
+    0
+   ],
+   "plant": 0.0,
+   "wind": [
+    -2.5,
+    0,
+    1.5
+   ]
+  },
+  {
+   "name": "ren_sword",
+   "mesh": {
+    "sword": {
+     "length": 0.85,
+     "curve": 0.035
+    }
+   },
+   "attach": {
+    "to": "ren",
+    "joint": "rightHand"
+   },
+   "position": [
+    -0.07,
+    -0.01,
+    0.0
+   ],
+   "rotation_deg": [
+    0,
+    0,
+    90
+   ],
+   "material": "katana"
+  },
+  {
+   "name": "seed",
+   "mesh": {
+    "gltf": "../../../samples/Seed-san.vrm"
+   },
+   "position": [
+    3.2,
+    0,
+    0
+   ],
+   "rotation_deg": [
+    0,
+    -90,
+    0
+   ],
+   "scale": 1.12,
+   "plant": 0.0,
+   "wind": [
+    -2.5,
+    0,
+    1.5
+   ]
+  },
+  {
+   "name": "seed_sword",
+   "mesh": {
+    "sword": {
+     "length": 0.95,
+     "curve": 0.0,
+     "blade": "#d8f0ff",
+     "guard": "#3d4a66",
+     "grip": "#1d2433"
+    }
+   },
+   "attach": {
+    "to": "seed",
+    "joint": "rightHand"
+   },
+   "position": [
+    -0.07,
+    -0.01,
+    0.0
+   ],
+   "rotation_deg": [
+    0,
+    0,
+    90
+   ],
+   "material": "longsword"
+  },
+  {
+   "name": "spark_core",
+   "mesh": "sphere",
+   "rotation_deg": [
+    0,
+    0,
+    0
+   ],
+   "scale": 0.0,
+   "material": "spark"
+  },
+  {
+   "name": "spark_a",
+   "mesh": "sphere",
+   "rotation_deg": [
+    0,
+    0,
+    28
+   ],
+   "scale": 0.0,
+   "material": "spark"
+  },
+  {
+   "name": "spark_b",
+   "mesh": "sphere",
+   "rotation_deg": [
+    0,
+    0,
+    -32
+   ],
+   "scale": 0.0,
+   "material": "spark"
+  },
+  {
+   "name": "spark_c",
+   "mesh": "sphere",
+   "rotation_deg": [
+    0,
+    0,
+    90
+   ],
+   "scale": 0.0,
+   "material": "spark"
+  }
+ ]
+}

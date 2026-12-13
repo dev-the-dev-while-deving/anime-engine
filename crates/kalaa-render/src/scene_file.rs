@@ -53,6 +53,43 @@ pub struct Object {
     pub pose: BTreeMap<String, Vec3>,
     /// For a glTF with morph targets: weights by target name (expressions such as `blink`, `happy`, `aa`).
     pub expression: BTreeMap<String, f32>,
+    /// Ride on another object's joint (a sword in a hand): `position`, `rotation_deg` and `scale` are then
+    /// in that joint's space.
+    pub attach: Option<Attach>,
+    /// For a character with spring bones (hair, skirts, coats): simulate them across frames.
+    pub springs: bool,
+    /// Wind on the spring bones, metres per second squared (1 a breeze, 4 a mountain gale).
+    pub wind: Vec3,
+    /// For a character: lift or lower it so its lowest foot stands at this height (the ground under it),
+    /// whatever its knees and hips are doing; `position.y` then lifts it off that ground (a jump).
+    pub plant: Option<f32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Attach {
+    /// The object to ride on.
+    pub to: String,
+    /// The joint: a VRM humanoid bone name such as `rightHand`, or a node name.
+    pub joint: String,
+}
+
+/// A sword: `"mesh": { "sword": { "length": 0.9, "curve": 0.03 } }`. The grip runs down -y from the guard
+/// at the origin, the blade up +y, the edge faces +z.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SwordSpec {
+    pub length: f32,
+    pub curve: f32,
+    pub blade: String,
+    pub guard: String,
+    pub grip: String,
+}
+
+impl Default for SwordSpec {
+    fn default() -> Self {
+        Self { length: 0.85, curve: 0.03, blade: "#e8eef8".into(), guard: "#c9a24a".into(), grip: "#2a2230".into() }
+    }
 }
 
 impl Default for Object {
@@ -68,6 +105,10 @@ impl Default for Object {
             visible: true,
             pose: BTreeMap::new(),
             expression: BTreeMap::new(),
+            attach: None,
+            springs: true,
+            wind: Vec3::ZERO,
+            plant: None,
         }
     }
 }
@@ -79,6 +120,11 @@ pub enum MeshSpec {
     Named(String),
     /// A glTF file, relative to the scene file.
     Gltf { gltf: PathBuf },
+    /// Mountains made from noise (see [`crate::environment::Terrain`]).
+    Terrain { terrain: crate::environment::Terrain },
+    Sword { sword: SwordSpec },
+    /// A boulder of radius about 1, different for every seed.
+    Rock { rock: u32 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -209,12 +255,20 @@ impl SceneFile {
                 "cylinder" => Ok(MeshData::cylinder(48)),
                 "plane" => Ok(MeshData::plane()),
                 "torus" => Ok(MeshData::torus(0.3, 64)),
+                "rock" => Ok(crate::environment::rock(1)),
+                "sword" => Self::mesh_data(&MeshSpec::Sword { sword: SwordSpec::default() }, base_dir),
                 other => Err(format!(
                     "unknown mesh {other:?} (use sphere, cube, cylinder, plane, torus or {{\"gltf\": \"file\"}})"
                 )),
             },
             MeshSpec::Gltf { gltf } => {
                 crate::gltf_load::load(&base_dir.join(gltf)).map_err(|e| e.to_string())
+            }
+            MeshSpec::Terrain { terrain } => Ok(terrain.mesh()),
+            MeshSpec::Rock { rock } => Ok(crate::environment::rock(*rock)),
+            MeshSpec::Sword { sword: s } => {
+                let c = |h: &str| crate::style::hex_linear(h, [0.8; 3]);
+                Ok(crate::environment::sword(s.length, s.curve, c(&s.blade), c(&s.guard), c(&s.grip)))
             }
         }
     }

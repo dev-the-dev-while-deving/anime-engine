@@ -55,10 +55,8 @@ impl Headless {
         file: &SceneFile,
         base_dir: &Path,
     ) -> Result<(Scene, StyleDials), SceneError> {
-        let style = file.style()?;
-        let (device, queue, renderer) = (&self.device, &self.queue, &mut self.renderer);
-        let scene = file.build(base_dir, |m| renderer.add_mesh(device, queue, m))?;
-        Ok((scene, style))
+        let mut stage = crate::stage::Stage::new(base_dir);
+        stage.frame(&self.device, &self.queue, &mut self.renderer, file, 0.0)
     }
 
     /// Render one frame and read it back as tightly packed sRGB RGBA bytes, `width * height * 4` long.
