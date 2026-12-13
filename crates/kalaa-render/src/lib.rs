@@ -15,6 +15,9 @@
 //!   clean anime face shadows.
 //! - Scenes and looks are JSON: [`SceneFile`] for what is in the shot, [`StyleDials`] for the look.
 
+pub mod character;
+pub mod environment;
+pub mod stage;
 pub mod gltf_load;
 pub mod mesh;
 pub mod renderer;

@@ -11,6 +11,7 @@ use std::process::Command;
 use std::time::Instant;
 
 use kalaa_render::headless::Headless;
+use kalaa_render::stage::Stage;
 use kalaa_render::SceneFile;
 use serde::Deserialize;
 use serde_json::Value;
@@ -138,6 +139,14 @@ fn set_path(shot: &mut Value, path: &str, value: Value) -> Result<(), String> {
         if !cur.is_object() {
             return Err(format!("{path}: {p} is not inside an object"));
         }
+        // Joint and expression names may contain dots (Blender's `forearm.L`): the rest of the path is one name.
+        if (p == "pose" || p == "expression") && k + 2 < parts.len() {
+            if cur.get(p).is_none() {
+                cur[p] = serde_json::json!({});
+            }
+            cur[p][parts[k + 1..].join(".")] = value;
+            return Ok(());
+        }
         if k + 1 == parts.len() {
             cur[p] = value;
             return Ok(());
@@ -149,6 +158,26 @@ fn set_path(shot: &mut Value, path: &str, value: Value) -> Result<(), String> {
         k += 1;
     }
     Err(format!("{path}: empty path"))
+}
+
+/// Hand-held shake: the camera's aim and position jitter by up to `amount` metres (and its roll by
+/// `amount * 20` degrees), changing every frame like a camera operator bracing against an impact.
+fn shake_camera(shot: &mut Value, amount: f32, t: f32) {
+    let n = |k: f32| {
+        let x = (t * 61.0 + k * 13.7).sin() * 43758.547;
+        (x - x.floor()) * 2.0 - 1.0
+    };
+    let cam = &mut shot["camera"];
+    for (key, seed) in [("eye", 0.0), ("target", 5.0)] {
+        if let Some(v) = cam.get_mut(key).and_then(Value::as_array_mut) {
+            for (i, c) in v.iter_mut().enumerate() {
+                let x = c.as_f64().unwrap_or(0.0) as f32 + n(seed + i as f32) * amount;
+                *c = serde_json::json!(x);
+            }
+        }
+    }
+    let roll = cam.get("roll_deg").and_then(Value::as_f64).unwrap_or(0.0) as f32 + n(9.0) * amount * 20.0;
+    cam["roll_deg"] = serde_json::json!(roll);
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {
@@ -187,28 +216,36 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let total = (clip.duration_s * fps).round().max(1.0) as u32;
 
     let mut gpu = Headless::new().ok_or("no GPU adapter found (install a software Vulkan driver such as mesa's lavapipe)")?;
+    let mut stage = Stage::new(&dir);
+    // Spring bones need the frames before the first one rendered: run from a second earlier.
+    let warm = (from - 1.0).max(0.0);
     let started = Instant::now();
     let mut rendered = 0;
     for f in 0..total {
         let t = f as f32 / fps;
-        if t < from || t > to {
+        if t < warm || t > to {
             continue;
         }
         let mut shot = clip.shot.clone();
+        let mut shake = 0.0;
         for (target, keys) in &tracks {
+            if target == "camera.shake" {
+                shake = sample(keys, t).as_f64().unwrap_or(0.0) as f32;
+                continue;
+            }
             set_path(&mut shot, target, sample(keys, t))?;
         }
-        let file = SceneFile::from_json(&shot.to_string()).map_err(|e| format!("frame {f}: {e}"))?;
-        let (mut scene, style) = gpu.load_scene(&file, &dir).map_err(|e| format!("frame {f}: {e}"))?;
-        scene.time_s = t;
-        let (rgba, _) = gpu.render(w, h, &scene, &style);
-        // Each frame uploads its posed meshes afresh: free them again.
-        let mut ids: Vec<_> = scene.items.iter().map(|i| i.mesh).collect();
-        ids.sort_by_key(|m| m.0);
-        ids.dedup();
-        for id in ids {
-            gpu.renderer.remove_mesh(id);
+        if shake > 0.0 {
+            shake_camera(&mut shot, shake, t);
         }
+        let file = SceneFile::from_json(&shot.to_string()).map_err(|e| format!("frame {f}: {e}"))?;
+        let (scene, style) = stage
+            .frame(&gpu.device, &gpu.queue, &mut gpu.renderer, &file, t)
+            .map_err(|e| format!("frame {f}: {e}"))?;
+        if t < from {
+            continue;
+        }
+        let (rgba, _) = gpu.render(w, h, &scene, &style);
         let path = frames_dir.join(format!("{f:05}.png"));
         image::save_buffer(&path, &rgba, w, h, image::ColorType::Rgba8).map_err(|e| format!("{}: {e}", path.display()))?;
         rendered += 1;
@@ -216,7 +253,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     eprintln!("\n{rendered} frames in {:.1}s on {}", started.elapsed().as_secs_f32(), gpu.adapter_info.name);
     let ok = Command::new("ffmpeg")
-        .args(["-y", "-loglevel", "error", "-framerate", &fps.to_string(), "-i"])
+        .args(["-y", "-loglevel", "error", "-framerate", &fps.to_string()])
+        .args(["-start_number", &((from * fps).ceil() as u32).to_string(), "-i"])
         .arg(frames_dir.join("%05d.png"))
         .args(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", "-movflags", "+faststart"])
         .arg(&out)
@@ -253,5 +291,7 @@ mod tests {
         set_path(&mut shot, "camera.eye", serde_json::json!([0, 1, 2])).unwrap();
         assert_eq!(shot["objects"][0]["pose"]["head"], serde_json::json!([1, 2, 3]));
         assert!(set_path(&mut shot, "objects.kenji.pose", Value::Null).is_err());
+        set_path(&mut shot, "objects.aoi.pose.forearm.L", serde_json::json!([4, 5, 6])).unwrap();
+        assert_eq!(shot["objects"][0]["pose"]["forearm.L"], serde_json::json!([4, 5, 6]));
     }
 }
