@@ -15,4 +15,5 @@ path = "src/main.rs"
 kalaa-render.workspace = true
 kalaa-character.workspace = true
 serde_json.workspace = true
+serde.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }

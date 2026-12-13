@@ -460,6 +460,7 @@ dependencies = [
  "image",
  "kalaa-character",
  "kalaa-render",
+ "serde",
  "serde_json",
 ]
 

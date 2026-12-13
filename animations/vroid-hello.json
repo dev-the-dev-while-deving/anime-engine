@@ -1,0 +1,43 @@
+{
+  "fps": 24,
+  "duration_s": 7,
+  "width": 1280,
+  "height": 720,
+  "shot": {
+    "style": { "preset": "tv-anime", "key_azimuth_deg": 30, "key_elevation_deg": 38 },
+    "camera": { "eye": [0.0, 0.95, 3.6], "target": [0.0, 0.85, 0.0], "fov_deg": 30 },
+    "materials": { "ground": { "color": "#dfe3ea", "shade": "#b9bfd0", "line_width": 0 } },
+    "objects": [
+      { "name": "ground", "mesh": "plane", "scale": [60, 1, 60], "material": "ground" },
+      { "name": "girl", "mesh": { "gltf": "../samples/vroid-sample.vrm" }, "rotation_deg": [0, -20, 0] }
+    ]
+  },
+  "tracks": [
+    { "target": "camera.eye", "keys": [[0, [0.0, 0.95, 3.6]], [3.0, [0.35, 1.15, 2.6], "linear"], [7, [0.45, 1.3, 1.7]]] },
+    { "target": "camera.target", "keys": [[0, [0.0, 0.85, 0.0]], [3.0, [0.0, 1.05, 0.0], "linear"], [7, [0.0, 1.22, 0.0]]] },
+
+    { "target": "objects.girl.rotation_deg", "keys": [[0, [0, -20, 0]], [1.4, [0, -20, 0]], [2.2, [0, 0, 0]]] },
+
+    { "target": "objects.girl.pose.leftUpperArm",  "keys": [[0, [0, 0, -72]]] },
+    { "target": "objects.girl.pose.leftLowerArm",  "keys": [[0, [0, -15, -6]]] },
+    { "target": "objects.girl.pose.leftHand",      "keys": [[0, [0, 0, -8]]] },
+
+    { "target": "objects.girl.pose.rightUpperArm", "keys": [[0, [0, 0, 72]], [2.2, [0, 0, 72]], [2.9, [0, -10, -15]], [4.7, [0, -10, -15]], [5.4, [0, 0, 72]]] },
+    { "target": "objects.girl.pose.rightLowerArm", "keys": [
+      [0, [0, 15, 6]], [2.2, [0, 15, 6]], [2.9, [0, 0, -70]],
+      [3.2, [0, 0, -45]], [3.5, [0, 0, -80]], [3.8, [0, 0, -45]], [4.1, [0, 0, -80]], [4.4, [0, 0, -50]],
+      [4.7, [0, 0, -70]], [5.4, [0, 15, 6]] ] },
+    { "target": "objects.girl.pose.rightHand", "keys": [[0, [0, 0, 8]], [2.2, [0, 0, 8]], [2.9, [0, 0, -10]], [4.7, [0, 0, -10]], [5.4, [0, 0, 8]]] },
+
+    { "target": "objects.girl.pose.spine", "keys": [[0, [-2, 0, 0]], [1.6, [1, 0, 0]], [3.2, [-1, 0, 2]], [4.8, [1, 0, 0]], [7, [-1, 0, 0]]] },
+    { "target": "objects.girl.pose.chest", "keys": [[0, [0, 0, 0]], [1.6, [2, 0, 0]], [3.2, [0, 0, 0]], [4.8, [2, 0, 0]], [7, [0, 0, 0]]] },
+    { "target": "objects.girl.pose.neck", "keys": [[0, [8, 0, 0]], [1.2, [8, 0, 0]], [2.0, [0, 8, 0]], [5.6, [0, 8, 0]], [6.2, [2, 4, 0]]] },
+    { "target": "objects.girl.pose.head", "keys": [[0, [10, -10, 0]], [1.2, [10, -10, 0]], [2.0, [-3, 10, 0]], [4.8, [-3, 10, 0]], [5.4, [0, 6, 9]], [7, [0, 6, 9]]] },
+
+    { "target": "objects.girl.expression.blink", "keys": [[0, 0], [0.9, 0], [1.0, 1], [1.15, 0], [6.0, 0], [6.1, 1], [6.25, 0]] },
+    { "target": "objects.girl.expression.happy", "keys": [[0, 0], [1.6, 0], [2.4, 0.9], [4.8, 0.9], [5.4, 0.25], [7, 0.3]] },
+    { "target": "objects.girl.expression.relaxed", "keys": [[0, 0], [4.8, 0], [5.4, 0.5]] },
+    { "target": "objects.girl.expression.aa", "keys": [[0, 0], [2.4, 0], [2.6, 0.7], [2.8, 0.1], [3.0, 0.8], [3.3, 0], [5.4, 0], [5.55, 0.5], [5.7, 0.05], [5.85, 0.6], [6.0, 0]] },
+    { "target": "objects.girl.expression.oh", "keys": [[0, 0], [5.6, 0], [5.75, 0.6], [5.95, 0]] }
+  ]
+}

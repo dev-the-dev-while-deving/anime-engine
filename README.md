@@ -43,6 +43,16 @@ see [docs/CHARACTERS.md](docs/CHARACTERS.md).
 It needs a GPU with Vulkan, Metal or DirectX 12. On a machine without one, a software driver works (on
 Ubuntu: `apt install mesa-vulkan-drivers`).
 
+## Animate it
+
+```sh
+./target/release/kalaa animate animations/vroid-hello.json -o hello.mp4
+```
+
+A clip is a shot plus tracks of keys: `{ "target": "objects.girl.pose.rightLowerArm", "keys": [[2.9, [0,0,-70]], [3.2, [0,0,-45]]] }`.
+Any value in the shot can be keyed (pose joints, expressions, camera, position). Keys ease in and out, pose to
+pose, unless a key says `"linear"` or `"step"`. Frames go to PNG and ffmpeg joins them into an MP4.
+
 ## A shot
 
 ```json

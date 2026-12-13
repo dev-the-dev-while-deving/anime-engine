@@ -1,5 +1,6 @@
 //! `kalaa`: render a JSON shot to a PNG, check a shot without rendering, or list the built-in looks.
 
+mod animate;
 mod character;
 
 use std::path::{Path, PathBuf};
@@ -17,6 +18,7 @@ USAGE:
     kalaa check <scene.json>      parse a shot and its materials and models, without rendering
     kalaa presets                 list the built-in looks
     kalaa style <preset>          print a preset's dials as JSON (a starting point for your own)
+    kalaa animate <clip.json>     render a shot with keyframed poses, expressions and camera to MP4
     kalaa character ...           build rigged characters from a JSON spec (kalaa character --help)
 
 OPTIONS:
@@ -183,6 +185,8 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = if args.first().map(String::as_str) == Some("character") {
         character::run(&args[1..])
+    } else if args.first().map(String::as_str) == Some("animate") {
+        animate::run(&args[1..])
     } else {
         parse_args().and_then(run)
     };
