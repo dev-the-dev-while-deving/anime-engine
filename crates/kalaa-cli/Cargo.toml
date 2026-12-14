@@ -16,4 +16,5 @@ kalaa-render.workspace = true
 kalaa-character.workspace = true
 serde_json.workspace = true
 serde.workspace = true
+kalaa-anim.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }

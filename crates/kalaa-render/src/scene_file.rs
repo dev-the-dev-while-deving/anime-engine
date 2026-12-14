@@ -63,6 +63,9 @@ pub struct Object {
     /// For a character: lift or lower it so its lowest foot stands at this height (the ground under it),
     /// whatever its knees and hips are doing; `position.y` then lifts it off that ground (a jump).
     pub plant: Option<f32>,
+    /// For a character: its appearance, as material overrides by the model's material name (`"*"` for
+    /// every material), laid over the toon material the model brings: `{ "Hair": { "color": "#3a4a8c" } }`.
+    pub look: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -109,6 +112,7 @@ impl Default for Object {
             springs: true,
             wind: Vec3::ZERO,
             plant: None,
+            look: BTreeMap::new(),
         }
     }
 }
@@ -163,6 +167,25 @@ impl std::fmt::Display for SceneError {
 }
 
 impl std::error::Error for SceneError {}
+
+/// A character part's toon material with the object's `look` overrides laid on top: `"*"` first, then the
+/// part's own material name.
+pub fn looked_material(
+    toon: Option<&Value>,
+    look: &BTreeMap<String, Value>,
+    material: &str,
+) -> Result<Material, String> {
+    let mut map = match toon {
+        Some(Value::Object(m)) => m.clone(),
+        _ => Map::new(),
+    };
+    for key in ["*", material] {
+        if let Some(Value::Object(over)) = look.get(key) {
+            overlay(&mut map, over);
+        }
+    }
+    serde_json::from_value(Value::Object(map)).map_err(|e| format!("{material}: {e}"))
+}
 
 /// Lay `over`'s keys on top of `base` (one level deep, which is all materials and styles have).
 fn overlay(base: &mut Map<String, Value>, over: &Map<String, Value>) {
@@ -308,12 +331,8 @@ impl SceneFile {
                     next_id += 1;
                     let base_id = obj.id.unwrap_or(20_000 + next_id * 64);
                     for p in parts {
-                        let material: Material = match &p.toon {
-                            Some(t) => serde_json::from_value(t.clone()).map_err(|e| {
-                                SceneError::Material(format!("{label} / {}: {e}", p.material))
-                            })?,
-                            None => Material::default(),
-                        };
+                        let material = looked_material(p.toon.as_ref(), &obj.look, &p.material)
+                            .map_err(|e| SceneError::Material(format!("{label} / {e}")))?;
                         items.push(DrawItem {
                             mesh: upload(&p.mesh),
                             model,

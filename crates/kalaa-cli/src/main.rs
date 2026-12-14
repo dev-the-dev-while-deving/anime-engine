@@ -2,6 +2,7 @@
 
 mod animate;
 mod character;
+mod mcp;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -20,6 +21,7 @@ USAGE:
     kalaa style <preset>          print a preset's dials as JSON (a starting point for your own)
     kalaa animate <clip.json>     render a shot with keyframed poses, expressions and camera to MP4
     kalaa character ...           build rigged characters from a JSON spec (kalaa character --help)
+    kalaa mcp [--project dir]     serve Kalaa's tools to AI agents over MCP (stdin/stdout)
 
 OPTIONS:
     -o, --out <file>      PNG to write (default: the scene's name with .png, in the current folder)
@@ -187,6 +189,8 @@ fn main() -> ExitCode {
         character::run(&args[1..])
     } else if args.first().map(String::as_str) == Some("animate") {
         animate::run(&args[1..])
+    } else if args.first().map(String::as_str) == Some("mcp") {
+        mcp::run(&args[1..])
     } else {
         parse_args().and_then(run)
     };
