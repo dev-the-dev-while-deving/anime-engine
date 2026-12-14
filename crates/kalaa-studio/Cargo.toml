@@ -1,0 +1,22 @@
+[package]
+name = "kalaa-studio"
+description = "Kalaa Studio: a desktop app to animate, dress characters, add effects and render anime with Kalaa."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "kalaa-studio"
+path = "src/main.rs"
+
+[dependencies]
+kalaa-render.workspace = true
+kalaa-anim.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+glam.workspace = true
+eframe = { version = "0.38", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
+rfd = "0.18"

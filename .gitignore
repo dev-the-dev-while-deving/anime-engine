@@ -5,3 +5,4 @@ target/
 /samples/
 /films/*/build/
 __pycache__/
+.kalaa/

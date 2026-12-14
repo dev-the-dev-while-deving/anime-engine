@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::character::{Character, Posed, SpringState, SpringStep};
-use crate::scene::{DrawItem, Material, MeshId, Scene};
+use crate::scene::{DrawItem, MeshId, Scene};
 use crate::scene_file::{MeshSpec, Object, SceneError, SceneFile};
 use crate::style::StyleDials;
 use crate::Renderer;
@@ -23,6 +23,8 @@ pub struct Stage {
     statics: HashMap<String, MeshId>,
     /// Each character object's part meshes, by object name.
     parts: HashMap<String, Vec<MeshId>>,
+    /// Each character object's part materials as the model brings them (name, toon JSON), by object name.
+    materials: HashMap<String, Vec<(String, Option<Value>)>>,
     last_time: Option<f32>,
 }
 
@@ -45,6 +47,7 @@ impl Stage {
             springs: HashMap::new(),
             statics: HashMap::new(),
             parts: HashMap::new(),
+            materials: HashMap::new(),
             last_time: None,
         }
     }
@@ -87,8 +90,12 @@ impl Stage {
             let label = if obj.name.is_empty() { format!("#{k}") } else { obj.name.clone() };
             next_id += 1;
             ids.push(None);
-            let (MeshSpec::Gltf { gltf }, Value::Null) = (&obj.mesh, &obj.material) else { continue };
-            let Some(c) = self.character(gltf).map_err(|e| SceneError::Mesh(label.clone(), e))? else { continue };
+            let (MeshSpec::Gltf { gltf }, Value::Null) = (&obj.mesh, &obj.material) else {
+                continue;
+            };
+            let Some(c) = self.character(gltf).map_err(|e| SceneError::Mesh(label.clone(), e))? else {
+                continue;
+            };
             let mut model = object_model(obj);
             let state = self.springs.entry(label.clone()).or_default();
             let step = SpringStep { model, dt: dt.unwrap_or(1.0 / 24.0), wind: obj.wind, time };
@@ -115,12 +122,11 @@ impl Stage {
                         renderer.update_vertices(device, queue, *id, &part.mesh);
                     }
                 }
+                self.materials
+                    .insert(label.clone(), parts.iter().map(|p| (p.material.clone(), p.toon.clone())).collect());
                 for (part, &mesh) in parts.iter().zip(&self.parts[&label]) {
-                    let material: Material = match &part.toon {
-                        Some(t) => serde_json::from_value(t.clone())
-                            .map_err(|e| SceneError::Material(format!("{label} / {}: {e}", part.material)))?,
-                        None => Material::default(),
-                    };
+                    let material = crate::scene_file::looked_material(part.toon.as_ref(), &obj.look, &part.material)
+                        .map_err(|e| SceneError::Material(format!("{label} / {e}")))?;
                     items.push(DrawItem {
                         mesh,
                         model,
@@ -170,6 +176,12 @@ impl Stage {
             items.push(DrawItem { mesh, model, material: material.to_gpu(), id });
         }
         Ok((Scene { camera: file.camera, items, time_s: time }, style))
+    }
+
+    /// A character object's materials from the last frame built: each part's material name and its toon
+    /// material before any `look` override (an editor shows these as the starting values).
+    pub fn materials(&self, object: &str) -> &[(String, Option<Value>)] {
+        self.materials.get(object).map(Vec::as_slice).unwrap_or(&[])
     }
 
     /// Free every mesh the stage uploaded.

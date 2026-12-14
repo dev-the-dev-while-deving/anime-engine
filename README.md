@@ -53,6 +53,18 @@ A clip is a shot plus tracks of keys: `{ "target": "objects.girl.pose.rightLower
 Any value in the shot can be keyed (pose joints, expressions, camera, position). Keys ease in and out, pose to
 pose, unless a key says `"linear"` or `"step"`. Frames go to PNG and ffmpeg joins them into an MP4.
 
+## Kalaa Studio
+
+A desktop app around all of this: a live viewport, a dope sheet, posing and recolouring characters, the
+after-effects dials with one-click impact hits, a background render queue, the production pipeline with its
+gates, and a chat with Claude Code and Codex, which work on the film through Kalaa's MCP server
+(`kalaa mcp`). See [docs/STUDIO.md](docs/STUDIO.md).
+
+```sh
+cargo build --release -p kalaa-studio -p kalaa-cli
+./target/release/kalaa-studio films/summit-duel/build/clip.json
+```
+
 ## A shot
 
 ```json
@@ -83,7 +95,10 @@ Units are metres, y is up (Blender's glTF exporter converts from z-up).
 
 - `crates/kalaa-render`: the renderer, materials, shot format and glTF loader. Grew from the Apex Garage
   renderer; the first commit of its history is the unchanged copy.
-- `crates/kalaa-cli`: the `kalaa` command.
+- `crates/kalaa-anim`: clips (tracks of keys over a shot) and the production pipeline, shared by the
+  command line, the Studio and the MCP server.
+- `crates/kalaa-cli`: the `kalaa` command, including `kalaa mcp`.
+- `crates/kalaa-studio`: Kalaa Studio.
 - `scenes/`: example shots.
 
 ## License
